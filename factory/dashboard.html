@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software factory</title>
+<style>
+  /* Copied from design.md, because this file has to be self-contained. */
+  :root {
+    --color-violet: #6355FF;
+    --color-mint: #30FFB4;
+    --color-navy: #131F60;
+    --color-lavender: #F1F0FF;
+    --color-white: #FFFFFF;
+    --color-slate: #6B7085;
+
+    --bg-primary: var(--color-violet);
+    --bg-secondary: var(--color-lavender);
+    --bg-elevated: var(--color-white);
+    --bg-strong: var(--color-navy);
+    --accent-primary: var(--color-mint);
+    --text-on-dark: var(--color-white);
+    --text-on-light: var(--color-navy);
+    --text-on-accent: var(--color-navy);
+    --text-muted: var(--color-slate);
+    --border-strong: var(--color-navy);
+    --focus-ring: var(--color-mint);
+    --focus-ring-light: var(--color-navy);
+
+    --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.18);
+
+    --font-display: system-ui, sans-serif;
+    --font-sans: system-ui, sans-serif;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 28px;
+    --radius-pill: 9999px;
+
+    --duration-fast: 150ms;
+    --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: var(--space-6) var(--space-4);
+    background: var(--bg-primary);
+    color: var(--text-on-dark);
+    font: 500 0.9375rem/1.5 var(--font-sans);
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+  }
+
+  h1 {
+    margin: 0;
+    font: 800 1.625rem/1.12 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  #status:empty { display: none; }
+  #status {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
+    font: 700 0.75rem/1.2 var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  #empty { margin: 0 0 var(--space-6); font-weight: 700; }
+  #empty[hidden] { display: none; }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--space-6) var(--space-4);
+    align-items: start;
+  }
+
+  .column h2 {
+    margin: 0 0 var(--space-3);
+    font: 700 0.75rem/1.2 var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .column ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+  }
+
+  .card.needs-human {
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
+  }
+
+  .open {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 700 1.0625rem/1.3 var(--font-display);
+    letter-spacing: -0.01em;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+  .badge, .chip, .label {
+    display: inline-block;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    font: 700 0.75rem/1.2 var(--font-sans);
+    letter-spacing: 0.06em;
+    border: 2px solid transparent;
+  }
+
+  .label { background: var(--accent-primary); color: var(--text-on-accent); }
+
+  .badge-low { background: var(--bg-secondary); color: var(--text-on-light); }
+  .badge-med { background: var(--accent-primary); color: var(--text-on-accent); }
+  .badge-high { background: var(--bg-strong); color: var(--text-on-dark); }
+  .needs-human .badge-high { background: var(--bg-elevated); color: var(--text-on-light); }
+
+  .reason { margin: 0; font: 400 0.875rem/1.45 var(--font-sans); }
+
+  .rounds { display: grid; gap: var(--space-1); }
+  .round { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+  .round-name { min-width: 1.75rem; font: 700 0.75rem/1.2 var(--font-sans); }
+
+  .chip-PENDING { background: var(--bg-secondary); color: var(--text-on-light); }
+  .chip-PASS { background: var(--accent-primary); color: var(--text-on-accent); }
+  .chip-CHANGES {
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+    border-color: var(--border-strong);
+  }
+
+  a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+  .pr { font-size: 0.875rem; }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+  .card :focus-visible { outline-color: var(--focus-ring-light); outline-offset: 2px; }
+  .card.needs-human :focus-visible { outline-color: var(--focus-ring); }
+
+  dialog {
+    width: min(48rem, calc(100vw - 2 * var(--space-4)));
+    max-height: calc(100vh - 2 * var(--space-8));
+    padding: var(--space-6);
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+    box-shadow: var(--shadow-soft);
+  }
+  dialog::backdrop { background: rgba(19, 31, 96, 0.6); }
+  dialog :focus-visible { outline-color: var(--focus-ring-light); }
+
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+  dialog h2 { margin: 0; font: 800 1.625rem/1.12 var(--font-display); letter-spacing: -0.02em; }
+  dialog h3 { margin: var(--space-6) 0 var(--space-2); font: 700 1.0625rem/1.3 var(--font-display); }
+
+  .close {
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
+    font: 700 0.875rem/1.2 var(--font-sans);
+    cursor: pointer;
+    transition: transform var(--duration-fast) var(--ease-out-smooth);
+  }
+  .close:hover { transform: translateY(-2px); }
+  .close:active { transform: scale(0.985); }
+
+  pre {
+    margin: 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    color: var(--text-on-light);
+    font: 400 0.875rem/1.45 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 641px) {
+    h1 { font-size: 2rem; }
+    body { font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Software factory</h1>
+  <p id="status" role="status"></p>
+</header>
+<main>
+  <p id="empty" hidden>No jobs yet. Run /factory to start one.</p>
+  <div id="board"></div>
+</main>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="panel-head">
+    <h2 id="panel-title"></h2>
+    <button class="close" type="button">Close</button>
+  </div>
+  <div id="files"></div>
+</dialog>
+<script>
+  "use strict";
+
+  const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+  const REVIEWERS = [
+    ["security", "Security", "Sec"],
+    ["ux", "UX", "UX"],
+    ["ui", "UI", "UI"],
+    ["code", "Code", "Code"],
+  ];
+  const VERDICTS = { PENDING: "…", PASS: "✓", CHANGES: "✗" };
+  const BADGES = { low: "low", medium: "med", high: "high" };
+  const JOB_ID = /^\d{3}-[a-z0-9-]{1,40}$/;
+
+  const board = document.getElementById("board");
+  const empty = document.getElementById("empty");
+  const status = document.getElementById("status");
+  const panel = document.getElementById("panel");
+  const files = document.getElementById("files");
+
+  // Verdicts of finished rounds, read once from each review file.
+  const earlier = new Map();
+  let shown = "";
+  let jobs = [];
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    for (const child of children || []) node.append(child);
+    return node;
+  }
+
+  function hidden(node) {
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+
+  async function text(path) {
+    const response = await fetch(path, { cache: "no-store" });
+    return response.ok ? response.text() : null;
+  }
+
+  function verdict(fileText) {
+    const first = (fileText || "").split("\n")[0].trim();
+    if (first === "VERDICT: PASS") return "PASS";
+    if (first === "VERDICT: CHANGES") return "CHANGES";
+    return "PENDING";
+  }
+
+  async function loadEarlierRounds() {
+    const wanted = [];
+    for (const job of jobs) {
+      for (let round = 1; round < job.round; round++) {
+        for (const [key] of REVIEWERS) {
+          const id = `${job.id}/${round}/${key}`;
+          if (!earlier.has(id)) wanted.push([id, `jobs/${job.id}/round-${round}/review-${key}.md`]);
+        }
+      }
+    }
+    await Promise.all(wanted.map(async ([id, path]) => {
+      const result = verdict(await text(path));
+      if (result !== "PENDING") earlier.set(id, result);
+    }));
+  }
+
+  function chips(job, round) {
+    const row = el("div", { className: "round" }, [el("span", { className: "round-name", textContent: `R${round}` })]);
+    for (const [key, name, short] of REVIEWERS) {
+      const value = round === job.round
+        ? (job.reviews && job.reviews[key]) || "PENDING"
+        : earlier.get(`${job.id}/${round}/${key}`) || "PENDING";
+      const safe = value in VERDICTS ? value : "PENDING";
+      const chip = el("span", { className: `chip chip-${safe}`, title: `${name}: ${safe.toLowerCase()}` }, [
+        hidden(el("span", { textContent: `${short} ${VERDICTS[safe]}` })),
+        el("span", { className: "visually-hidden", textContent: `${name}: ${safe.toLowerCase()}` }),
+      ]);
+      row.append(chip);
+    }
+    return row;
+  }
+
+  function card(job) {
+    const urgent = job.stage === "needs-human";
+    const open = el("button", { className: "open", type: "button", textContent: job.id });
+    open.dataset.job = job.id;
+    open.addEventListener("click", () => showFiles(job));
+
+    const tags = el("div", { className: "tags" });
+    if (urgent) tags.append(el("span", { className: "label", textContent: "Needs human" }));
+    if (job.risk in BADGES) {
+      tags.append(el("span", { className: `badge badge-${BADGES[job.risk]}`, textContent: BADGES[job.risk] }));
+    }
+
+    const parts = [open, tags];
+    if (urgent && job.reason) parts.push(el("p", { className: "reason", textContent: job.reason }));
+    if (typeof job.pr_url === "string" && job.pr_url.startsWith("https://github.com/")) {
+      parts.push(el("a", { className: "pr", href: job.pr_url, textContent: "Pull request", rel: "noopener noreferrer" }));
+    }
+    if (job.round > 0) {
+      const rounds = el("div", { className: "rounds" });
+      for (let round = 1; round <= job.round; round++) rounds.append(chips(job, round));
+      parts.push(rounds);
+    }
+    return el("li", {}, [el("article", { className: urgent ? "card needs-human" : "card" }, parts)]);
+  }
+
+  function render() {
+    const focused = document.activeElement && document.activeElement.dataset
+      ? document.activeElement.dataset.job
+      : undefined;
+    empty.hidden = jobs.length > 0;
+    board.replaceChildren(...STAGES.map((stage) => {
+      const list = el("ul", {}, jobs.filter((job) => job.stage === stage).map(card));
+      const heading = el("h2", { id: `col-${stage}`, textContent: `${stage} (${list.children.length})` });
+      const column = el("section", { className: "column" }, [heading, list]);
+      column.setAttribute("aria-labelledby", heading.id);
+      return column;
+    }));
+    if (focused) {
+      const again = board.querySelector(`button[data-job="${CSS.escape(focused)}"]`);
+      if (again) again.focus();
+    }
+  }
+
+  function clean(raw) {
+    const list = raw && Array.isArray(raw.jobs) ? raw.jobs : [];
+    return list.filter((job) => job && JOB_ID.test(job.id) && STAGES.includes(job.stage))
+      .map((job) => ({ ...job, round: Number.isInteger(job.round) && job.round > 0 ? job.round : 0 }));
+  }
+
+  async function poll() {
+    let raw;
+    try {
+      const response = await fetch("board.json", { cache: "no-store" });
+      if (response.status === 404) raw = { jobs: [] };
+      else if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      else raw = JSON.parse((await response.text()) || '{"jobs":[]}');
+    } catch {
+      status.textContent = "Disconnected";
+      return;
+    }
+    status.textContent = "";
+    jobs = clean(raw);
+    await loadEarlierRounds();
+    const next = JSON.stringify([jobs, [...earlier]]);
+    // While the panel is open, keep the card it returns focus to.
+    if (next !== shown && !panel.open) {
+      shown = next;
+      render();
+    }
+  }
+
+  async function showFiles(job) {
+    const names = ["spec.md", "build.md"];
+    for (let round = 1; round <= job.round; round++) {
+      names.push(`round-${round}/rework.md`);
+      for (const [key] of REVIEWERS) names.push(`round-${round}/review-${key}.md`);
+    }
+    names.push("decision.md");
+    document.getElementById("panel-title").textContent = job.id;
+    files.replaceChildren(el("p", { textContent: "Loading…" }));
+    panel.showModal();
+    const loaded = await Promise.all(names.map(async (name) => {
+      try { return [name, await text(`jobs/${job.id}/${name}`)]; } catch { return [name, null]; }
+    }));
+    const found = loaded.filter(([, body]) => body !== null);
+    files.replaceChildren(...(found.length
+      ? found.map(([name, body]) => el("section", {}, [el("h3", { textContent: name }), el("pre", { textContent: body })]))
+      : [el("p", { textContent: "No files for this job yet." })]));
+  }
+
+  panel.querySelector(".close").addEventListener("click", () => panel.close());
+  panel.addEventListener("close", () => poll());
+
+  poll();
+  setInterval(poll, 2000);
+</script>
+</body>
+</html>
