@@ -49,7 +49,7 @@ afterAll(async () => {
 
 async function load(handler: () => Response) {
   respond = handler;
-  const response = await fetch(`${origin}/learnwithparam`);
+  const response = await fetch(`${origin}/avaradharaju`);
   return { status: response.status, html: await response.text() };
 }
 
@@ -70,13 +70,13 @@ async function select(html: string, selector: string) {
   return found;
 }
 
-test("W4 renders the 9 links in order with href and rel", async () => {
+test("W4 renders the 7 links in order with href and rel", async () => {
   const { status, html } = await load(() => Response.json(fixture));
   expect(status).toBe(200);
 
   const links = await select(html, "main a");
   const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
-  expect(expected).toHaveLength(9);
+  expect(expected).toHaveLength(7);
   expect(links.map((link) => link.attrs.href)).toEqual(
     expected.map((link) => link.url),
   );
@@ -86,21 +86,39 @@ test("W4 renders the 9 links in order with href and rel", async () => {
   }
 });
 
-test("renders prices and descriptions only where they exist", async () => {
+test("W3 social icons are named by the link title", async () => {
   const { html } = await load(() => Response.json(fixture));
-  const prices = await select(html, "main .price");
-  expect(prices.map((price) => price.text)).toEqual([
-    "$1,350",
-    "$350",
-    "$350",
-    "$350",
+  const icons = await select(html, ".icons a");
+  expect(icons.map((icon) => icon.attrs["aria-label"])).toEqual([
+    "LinkedIn",
+    "X",
+    "GitHub",
   ]);
+  expect(await select(html, ".icons a svg")).toHaveLength(3);
+});
+
+test("an unknown social id falls back to its title as text", async () => {
+  const profile = structuredClone(fixture);
+  profile.groups[0]!.links[0]!.id = "mastodon";
+  profile.groups[0]!.links[0]!.title = "Mastodon";
+  const { html } = await load(() => Response.json(profile));
+  const [first] = await select(html, ".icons a");
+  expect(first?.attrs["aria-label"]).toBeUndefined();
+  expect((await select(html, ".icons .title"))[0]?.text).toBe("Mastodon");
+});
+
+test("renders the header and descriptions only where they exist", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  expect((await select(html, "header .avatar"))[0]?.text.trim()).toBe("AV");
+  expect((await select(html, "header .location"))[0]?.text).toBe(
+    fixture.location,
+  );
   expect(await select(html, "main a p")).toHaveLength(4);
 });
 
 test("sets the title and meta description and ships no JavaScript", async () => {
   const { html } = await load(() => Response.json(fixture));
-  expect((await select(html, "title"))[0]?.text).toBe("Param Harrison | Links");
+  expect((await select(html, "title"))[0]?.text).toBe("Aravindh Varadharaju | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
   expect(await select(html, "script")).toEqual([]);
@@ -112,8 +130,8 @@ test("does not render a group with no links", async () => {
   const { html } = await load(() => Response.json(profile));
   const headings = await select(html, "h2");
   expect(headings.map((heading) => heading.text)).toEqual([
-    "Buildcamp",
     "Find me online",
+    "Experience",
   ]);
 });
 

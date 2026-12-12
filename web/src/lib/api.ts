@@ -4,14 +4,13 @@ const linkSchema = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string().nullable(),
-  price_usd: z.number().int().nonnegative().nullable(),
   url: z.url({ protocol: /^(https?|mailto)$/ }),
 });
 
 const groupSchema = z.object({
   id: z.string(),
   title: z.string(),
-  layout: z.enum(["featured", "cards", "pills"]),
+  layout: z.enum(["icons", "featured", "cards"]),
   links: z.array(linkSchema),
 });
 
@@ -19,6 +18,7 @@ const profileSchema = z.object({
   username: z.string(),
   name: z.string(),
   bio: z.string(),
+  location: z.string(),
   groups: z.array(groupSchema),
 });
 

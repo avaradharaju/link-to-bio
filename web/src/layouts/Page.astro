@@ -37,7 +37,8 @@ const { title, description } = Astro.props;
   }
 
   body {
-    background: var(--bg-primary);
+    min-height: 100vh;
+    background: var(--bg-primary) var(--backdrop);
     color: var(--text-on-dark);
     font: var(--text-body-lg);
     overflow-wrap: anywhere;
@@ -50,7 +51,6 @@ const { title, description } = Astro.props;
   }
 
   h1 {
-    color: var(--text-accent-dark);
     font: var(--text-display-xl);
     letter-spacing: var(--text-display-xl-tracking);
     text-align: center;

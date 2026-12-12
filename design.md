@@ -1,6 +1,6 @@
-# Color-Blocking Design System
+# Creator Violet Design System
 
-High-contrast, playful, maximalist color-blocking on clean geometric surfaces with bold type. Product-agnostic.
+Bright, friendly creator-store look: a saturated violet canvas, mint actions and crisp white and navy cards with bold type. Product-agnostic.
 
 - **Contrast over decoration:** separate surfaces with bold color, not subtle shadows or hairline borders.
 - **Tactile geometry:** pill-shaped actions, large soft corners on containers.
@@ -13,37 +13,35 @@ Each value is defined once below. In code, reference tokens, never raw values.
 ```css
 :root {
   /* Palette */
-  --color-forest: #254F1A;    /* deep green, signature dark canvas */
-  --color-lime: #D2E823;      /* electric chartreuse */
-  --color-lilac: #E9C0E9;     /* pastel pink-lavender */
-  --color-plum: #502274;      /* royal purple, rich dark surface */
-  --color-burgundy: #780016;  /* crimson-maroon, warm dark surface */
-  --color-stone: #F3F3F1;     /* warm off-white */
+  --color-violet: #6355FF;    /* signature canvas */
+  --color-mint: #30FFB4;      /* electric mint, actions and highlights */
+  --color-navy: #131F60;      /* deep navy, dark surfaces and ink */
+  --color-midnight: #00106D;  /* deepest blue, gradient end */
+  --color-lavender: #F1F0FF;  /* pale violet tint */
   --color-white: #FFFFFF;
-  --color-ink: #1E2330;       /* charcoal-navy */
-  --color-slate: #535862;     /* muted neutral */
+  --color-slate: #6B7085;     /* muted neutral */
 
   /* Surfaces */
-  --bg-primary: var(--color-forest);   /* page or section backdrop */
-  --bg-secondary: var(--color-stone);  /* alternate sections */
+  --bg-primary: var(--color-violet);   /* page or section backdrop */
+  --bg-primary-end: var(--color-midnight); /* where the backdrop gradient ends */
+  --bg-secondary: var(--color-lavender); /* alternate sections, hover on white */
   --bg-elevated: var(--color-white);   /* containers */
-  --bg-subtle: rgba(255, 255, 255, 0.14); /* overlay on dark surfaces */
+  --bg-strong: var(--color-navy);      /* dark containers */
+  --bg-subtle: rgba(255, 255, 255, 0.16); /* overlay on dark surfaces */
 
   /* Accents */
-  --accent-primary: var(--color-lime);    /* highlights, active states */
-  --accent-secondary: var(--color-lilac); /* tags, callouts */
-  --accent-deep: var(--color-plum);       /* partner for lilac */
+  --accent-primary: var(--color-mint);    /* actions, highlights, active states */
 
   /* Text */
   --text-on-dark: var(--color-white);
-  --text-accent-dark: var(--color-lime);  /* display headings on dark */
-  --text-on-light: var(--color-ink);
-  --text-muted: var(--color-slate);       /* captions, timestamps */
+  --text-on-light: var(--color-navy);
+  --text-on-accent: var(--color-navy);
+  --text-muted: var(--color-slate);       /* captions on white */
 
   /* Borders and focus */
-  --border-subtle: rgba(30, 35, 48, 0.08);
-  --border-strong: var(--color-ink);
-  --focus-ring: var(--color-lime);        /* dark canvases; use ink on light */
+  --border-subtle: rgba(19, 31, 96, 0.08);
+  --border-strong: var(--color-navy);
+  --focus-ring: var(--color-mint);        /* violet and navy canvases; use navy on light */
 }
 ```
 
@@ -51,10 +49,10 @@ Approved text and icon pairings (all meet WCAG AA):
 
 | Surface | Foreground |
 | --- | --- |
-| forest | lime (display, accents), white (body) |
-| lilac | ink, plum |
-| burgundy | lilac, white |
-| white, stone | ink (primary), slate (secondary) |
+| violet | white (all text). Mint only for non-text, such as focus rings |
+| navy | white, mint |
+| mint | navy |
+| white, lavender | navy (primary), slate (secondary) |
 
 ## Typography
 
@@ -86,7 +84,7 @@ Spacing: `--space-N` is N × 4px, for N = 1, 2, 3, 4, 5, 6, 8, 10, 12, 16.
   --radius-pill: 9999px;   /* actions, status tags, floating bars */
 
   --shadow-flat: none;                             /* default */
-  --shadow-crisp: 0 4px 0 var(--color-ink);        /* lift on interactive elements */
+  --shadow-crisp: 0 4px 0 var(--color-navy);        /* lift on interactive elements */
   --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.18); /* floating overlays, elevated surfaces on dark */
 
   --ease-out-smooth: cubic-bezier(0.25, 1, 0.5, 1);   /* hover, color, expansion */

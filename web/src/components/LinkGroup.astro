@@ -1,6 +1,6 @@
 ---
 import type { Group } from "../lib/api";
-import { formatPrice } from "../lib/price";
+import SocialIcon from "./SocialIcon.astro";
 
 interface Props {
   group: Group;
@@ -8,20 +8,33 @@ interface Props {
 
 const { group } = Astro.props;
 const headingId = `group-${group.id}`;
+const knownIcons = new Set(["linkedin", "x", "github"]);
 ---
 
-<section aria-labelledby={headingId}>
+<section aria-labelledby={headingId} class={group.layout}>
   <h2 id={headingId}>{group.title}</h2>
   {/* Safari drops list semantics without the role when list-style is none. */}
-  <ul role="list" class={group.layout}>
+  <ul role="list">
     {
       group.links.map((link) => {
-        const price = formatPrice(link.price_usd);
+        const iconOnly = group.layout === "icons" && knownIcons.has(link.id);
         return (
           <li>
-            <a href={link.url} rel="noopener noreferrer nofollow ugc">
-              <span class="title">{link.title}</span>
-              {price && <span class="price">{price}</span>}
+            <a
+              href={link.url}
+              rel="noopener noreferrer nofollow ugc"
+              aria-label={iconOnly ? link.title : undefined}
+            >
+              {iconOnly ? (
+                <SocialIcon id={link.id} />
+              ) : (
+                <span class="title">{link.title}</span>
+              )}
+              {group.layout === "featured" && (
+                <span class="arrow" aria-hidden="true">
+                  →
+                </span>
+              )}
               {link.description && <p>{link.description}</p>}
             </a>
           </li>
@@ -37,106 +50,119 @@ const headingId = `group-${group.id}`;
   }
 
   h2 {
-    margin-bottom: var(--space-4);
-    color: var(--text-accent-dark);
-    font: var(--text-heading-md);
-    letter-spacing: var(--text-heading-md-tracking);
+    margin-bottom: var(--space-3);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+    text-align: center;
+    text-transform: uppercase;
   }
 
   ul {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     list-style: none;
   }
 
   a {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-2) var(--space-4);
-    align-items: baseline;
-    padding: var(--space-5);
-    border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    color: var(--text-on-light);
+    display: block;
+    color: inherit;
     text-decoration: none;
     transition:
       background-color var(--duration-fast) var(--ease-out-smooth),
       color var(--duration-fast) var(--ease-out-smooth);
   }
 
-  .title,
-  .price {
-    font: var(--text-heading-sm);
-    letter-spacing: var(--text-heading-sm-tracking);
-  }
-
-  .price {
-    white-space: nowrap;
+  a:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
   }
 
   p {
-    grid-column: 1 / -1;
-    color: var(--text-muted);
-    transition: color var(--duration-fast) var(--ease-out-smooth);
+    font: var(--text-body-sm);
+  }
+
+  /* Social icons sit under the header, so the group needs no visible title. */
+  .icons {
+    margin-top: var(--space-6);
+  }
+
+  .icons h2 {
+    position: absolute;
+    width: var(--hairline);
+    height: var(--hairline);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .icons ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .icons a {
+    display: grid;
+    place-items: center;
+    min-width: var(--icon-button-size);
+    height: var(--icon-button-size);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    color: var(--text-on-dark);
+  }
+
+  .icons a:hover {
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
   }
 
   .featured a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2) var(--space-4);
+    align-items: baseline;
     padding: var(--space-6);
     border-radius: var(--radius-xl);
-    background: var(--accent-secondary);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
   }
 
-  .featured .title {
+  .featured .title,
+  .featured .arrow {
     font: var(--text-display-lg);
     letter-spacing: var(--text-display-lg-tracking);
   }
 
-  .featured .price {
-    color: var(--accent-deep);
-    font: var(--text-heading-md);
-    letter-spacing: var(--text-heading-md-tracking);
-  }
-
   .featured p {
-    color: inherit;
-  }
-
-  .pills {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-3);
-  }
-
-  .pills a {
-    display: flex;
-    align-items: center;
-    min-height: var(--touch-target);
-    padding: var(--space-2) var(--space-5);
-    border-radius: var(--radius-pill);
-  }
-
-  .pills .title {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
     font: var(--text-body-lg);
-    letter-spacing: normal;
-  }
-
-  a:hover {
-    background: var(--accent-secondary);
-  }
-
-  /* Slate is not an approved pairing on lilac, and plum is not on white. */
-  a:hover :is(p, .price) {
-    color: inherit;
   }
 
   .featured a:hover {
-    background: var(--bg-elevated);
+    background: var(--bg-secondary);
   }
 
-  a:focus-visible {
-    outline: var(--focus-outline);
-    outline-offset: var(--focus-offset);
+  .cards a {
+    display: grid;
+    gap: var(--space-1);
+    min-height: var(--touch-target);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-xl);
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
+    text-align: center;
+  }
+
+  .cards .title {
+    font: var(--text-heading-sm);
+    letter-spacing: var(--text-heading-sm-tracking);
+  }
+
+  .cards a:hover {
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
   }
 
   @media (prefers-reduced-motion: no-preference) {

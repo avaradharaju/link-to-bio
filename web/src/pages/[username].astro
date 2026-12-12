@@ -3,6 +3,14 @@ import LinkGroup from "../components/LinkGroup.astro";
 import Page from "../layouts/Page.astro";
 import { getProfile } from "../lib/api";
 
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0]?.toUpperCase())
+    .slice(0, 2)
+    .join("");
+
 const result = await getProfile(Astro.params.username ?? "");
 
 if (result.state === "not_found") {
@@ -16,8 +24,14 @@ if (result.state === "not_found") {
 {
   result.state === "ok" && (
     <Page title={`${result.profile.name} | Links`} description={result.profile.bio}>
-      <h1>{result.profile.name}</h1>
-      <p class="bio">{result.profile.bio}</p>
+      <header>
+        <div class="avatar" aria-hidden="true">
+          {initials(result.profile.name)}
+        </div>
+        <h1>{result.profile.name}</h1>
+        <p class="bio">{result.profile.bio}</p>
+        <p class="location">{result.profile.location}</p>
+      </header>
       {result.profile.groups
         .filter((group) => group.links.length > 0)
         .map((group) => <LinkGroup group={group} />)}
@@ -40,8 +54,31 @@ if (result.state === "not_found") {
 }
 
 <style>
-  .bio {
-    margin-top: var(--space-4);
+  header {
+    display: grid;
+    justify-items: center;
     text-align: center;
+  }
+
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    margin-bottom: var(--space-5);
+    border-radius: var(--radius-pill);
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
+    font: var(--text-display-lg);
+    letter-spacing: var(--text-display-lg-tracking);
+  }
+
+  .bio {
+    margin-top: var(--space-3);
+  }
+
+  .location {
+    margin-top: var(--space-2);
+    font: var(--text-body-sm);
   }
 </style>

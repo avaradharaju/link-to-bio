@@ -60,7 +60,7 @@ mod tests {
     }
 
     async fn groups() -> Vec<Value> {
-        let (_, profile) = get_json("/api/profiles/learnwithparam").await;
+        let (_, profile) = get_json("/api/profiles/avaradharaju").await;
         profile["groups"].as_array().unwrap().clone()
     }
 
@@ -72,7 +72,7 @@ mod tests {
     async fn a1_profile_matches_fixture() {
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/fixtures/profile.json")).unwrap();
-        let (status, profile) = get_json("/api/profiles/learnwithparam").await;
+        let (status, profile) = get_json("/api/profiles/avaradharaju").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(profile, fixture);
     }
@@ -84,7 +84,7 @@ mod tests {
             .iter()
             .map(|group| (group["id"].as_str().unwrap(), links(group).len()))
             .collect();
-        assert_eq!(summary, [("buildcamp", 1), ("workshops", 3), ("social", 5)]);
+        assert_eq!(summary, [("social", 3), ("featured", 1), ("experience", 3)]);
     }
 
     #[tokio::test]
@@ -102,14 +102,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a4_only_offers_have_a_description_and_price() {
+    async fn a4_only_cards_have_a_description() {
         for group in groups().await {
-            let is_offer = group["id"] != "social";
+            let is_card = group["id"] != "social";
             for link in links(&group) {
-                assert_eq!(link["description"].is_string(), is_offer, "{link}");
-                assert_eq!(link["price_usd"].is_u64(), is_offer, "{link}");
-                assert_eq!(link["description"].is_null(), !is_offer, "{link}");
-                assert_eq!(link["price_usd"].is_null(), !is_offer, "{link}");
+                assert_eq!(link["description"].is_string(), is_card, "{link}");
+                assert_eq!(link["description"].is_null(), !is_card, "{link}");
             }
         }
     }
