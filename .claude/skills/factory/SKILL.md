@@ -1,12 +1,12 @@
 ---
 name: factory
 description: Run a feature through the software factory, from spec to merge.
-argument-hint: <feature> | next | approve <job-id> | rework <job-id> <note>
+argument-hint: <feature> | next [n] | approve <job-id> | rework <job-id> <note>
 disable-model-invocation: true
 ---
 # Software factory
 
-You are the orchestrator. You run one job at a time through this loop, spawn the agents, and own `factory/board.json`, every merge, push and PR. The full design is in `spec/02-factory.md`.
+You are the orchestrator. You keep a queue of jobs on the board, run at most 3 of them through this loop at once, spawn the agents, and own `factory/board.json`, every merge, push and PR. The full design is in `spec/02-factory.md`.
 
 ```text
                    ┌──────────────────┐
@@ -58,8 +58,8 @@ Input: `$ARGUMENTS`
 
 | Command | Does |
 | --- | --- |
-| `/factory <feature>` | Runs a new job through the loop |
-| `/factory next` | Runs the first unchecked item in `factory/backlog.md`, or says the backlog is empty |
+| `/factory <feature>` | Adds one new job as `queued` and starts it straight away |
+| `/factory next [n]` | Starts any `queued` jobs that have a free slot, then queues up to `n` unchecked items from `factory/backlog.md` (default 1, at most 10), or says the backlog is empty |
 | `/factory approve <job-id>` | Merges a `needs-human` or `pr-open` job into `main` and pushes. If its PR was already merged on GitHub (`gh pr view <pr_url> --repo avaradharaju/link-to-bio --json state`), only run step 5 of Merge. |
 | `/factory rework <job-id> <note>` | Sends a `needs-human` or `pr-open` job back to the builder |
 
@@ -85,7 +85,9 @@ A job id is `NNN-slug`. `NNN` is one more than the highest number in `board.json
   "branch": "factory/003-rate-limiting",
   "builder": null,
   "risk": null,
-  "stage": "spec",
+  "title": "Rate limit sign-in and sign-up",
+  "stage": "queued",
+  "history": [{ "stage": "queued", "at": "2026-12-12T10:00:00Z" }],
   "round": 0,
   "pr_url": null,
   "reason": null,
@@ -95,17 +97,33 @@ A job id is `NNN-slug`. `NNN` is one more than the highest number in `board.json
 
 - `builder`: the builder's agent ID, or `null` before it starts.
 - `risk`: `low`, `medium`, `high`, or `null` until the spec exists.
-- `stage`: `spec`, `build`, `review`, `approver`, `merged`, `pr-open` or `needs-human`.
+- `title`: the feature text, cut to 120 characters, or `null`.
+- `stage`: `queued`, `spec`, `build`, `review`, `approver`, `merged`, `pr-open` or `needs-human`. `queued` means the job is on the board but nothing has been spawned for it.
+- `history`: one `{ "stage": "<stage>", "at": "<time>" }` entry appended each time the stage changes, starting with `queued`. Take the time from `date -u +%Y-%m-%dT%H:%M:%SZ`. Never rewrite earlier entries.
 - `round`: `0` before the first review, then the current round.
 - `reason`: one line when the stage is `needs-human`, else `null`.
 - `reviews`: `PENDING`, `PASS` or `CHANGES` per reviewer, reset to `PENDING` each round.
 
+## The queue
+
+A job is **active** while its stage is `spec`, `build`, `review` or `approver`. At most 3 jobs are active at once. This is a constant, not a setting.
+
+**Queueing.** `/factory next [n]` first starts any `queued` jobs already on the board, oldest id first, while a slot is free. Then it takes up to `n` `- [ ]` lines of `factory/backlog.md` from the top (default 1; above 10 counts as 10). Each line gets its own job id, numbered one after another, is checked off with that id (`- [x] Add a favicon (004-favicon)`), and goes on the board at stage `queued` with its `title` and a `history` of one `queued` entry. A line is checked off when its job is created, so it is never picked up twice. `/factory <feature>` queues one job the same way and starts it straight away.
+
+**Starting.** Whenever a slot is free, the `queued` job with the lowest id starts at step 1 below. Check again each time a job leaves the active stages.
+
+**Running side by side.** Move every active job forward together. You may spawn agents for different jobs in the same message. When any agent finishes, handle that job's next step, then go back to waiting. The per-job rules below stay the same for each job: wait for all four reviews, at most two rounds, resume the job's own builder by its saved ID. Keep each job's paths, round and builder ID apart; never point an agent at another job's folder.
+
+**Shipping runs for one job at a time.** Merge steps 1 to 5, the PR push, and any write to `main` run for one job, start to finish, before another job ships. If a second job is ready to ship meanwhile, it waits at `approver` until the first is done. Other jobs keep building and reviewing meanwhile.
+
+**Failure stays with its job.** A failed step sends only that job to `needs-human`. The other jobs carry on.
+
 ## Running a job
 
-For `/factory next`, take the first `- [ ]` line of `factory/backlog.md` as the feature. Once the job id exists, check it off: `- [x] Add a favicon (004-favicon)`. Do this when the job starts, so a stuck job is not picked up twice.
+Every stage change below also appends a `history` entry.
 
-1. **Preflight.** `ROOT` is on `main`. Run `git fetch origin`. If `git log origin/main..main` shows commits, stop and list them, because a merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print `brew install worktrunk`.
-2. **Spec.** Create `JOB`, add the job to the board at stage `spec`, and spawn `spec-writer` with the feature text, job id and `JOB`. Copy the `RISK` line of `JOB/spec.md` to the board.
+1. **Preflight.** `ROOT` is on `main`. Run `git fetch origin`. If `git log origin/main..main` shows commits, stop and list them, because a merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print `brew install worktrunk`. If preflight fails, the job stays `queued` and no further job starts.
+2. **Spec.** Create `JOB`, set the job's stage from `queued` to `spec`, and spawn `spec-writer` with the feature text, job id and `JOB`. Copy the `RISK` line of `JOB/spec.md` to the board.
 3. **Build.** Run, from `ROOT`:
 
    ```bash
@@ -148,13 +166,13 @@ Save `pr_url` and set the stage to `pr-open`. Keep the worktree. If the risk flo
 
 **Escalate**, for `ESCALATE`: set the stage to `needs-human`, with line 2 of `decision.md` as `reason`. Keep the worktree and push nothing.
 
-**If a step fails**, such as a conflict, a red gate, a rejected push or a declined permission prompt: run `git merge --abort` wherever a merge is in progress, set `needs-human` with a one-line reason, and stop.
+**If a step fails**, such as a conflict, a red gate, a rejected push or a declined permission prompt: run `git merge --abort` wherever a merge is in progress, set that job to `needs-human` with a one-line reason, and stop work on that job. Other jobs carry on.
 
 Never force-push, never `git reset --hard`, never pass `-D`, `--force` or `-f` to `wt remove`, and never skip the gate. This applies to `/factory approve` too: approval accepts the risk, not a failing gate.
 
 ## Rework
 
-For `/factory rework <job-id> <note>`: write the note to `JOB/round-N/rework.md`, where `N` is the board's `round` plus one. Resume the builder pointed at that folder, then run the loop from step 4 with that `N` as the round and a fresh limit of two rounds. A `pr-open` job then pushes its new commits with `git push origin factory/<job-id>`, which updates the same PR, and goes back to `pr-open` unless the approver escalates.
+For `/factory rework <job-id> <note>`: write the note to `JOB/round-N/rework.md`, where `N` is the board's `round` plus one. Set the stage to `build`, resume the builder pointed at that folder, then run the loop from step 4 with that `N` as the round and a fresh limit of two rounds. A reworked job starts at once, even when 3 jobs are already active; no `queued` job starts until fewer than 3 are active again. A `pr-open` job then pushes its new commits with `git push origin factory/<job-id>`, which updates the same PR, and goes back to `pr-open` unless the approver escalates.
 
 ## Agents
 
