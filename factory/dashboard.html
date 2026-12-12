@@ -199,7 +199,8 @@
 
   /* The pipeline: spec → build → review (four reviewers) → approver → ship */
   .pipeline { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
-  .step { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+  /* Auto basis, so a step is never narrower than its node and wire. */
+  .step { display: flex; align-items: center; flex: 1 1 auto; }
   .step:last-child { flex: 0 0 auto; }
   .node {
     flex: none;
@@ -214,6 +215,19 @@
     text-align: center;
   }
   .node .mark { font-size: 1rem; line-height: 1; }
+  .step-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  button.chip { font-family: inherit; cursor: pointer; }
+  button.chip:hover, .step-link:hover { text-decoration-thickness: 2px; }
+  .node.done :focus-visible, .chip-PASS:focus-visible { outline-color: var(--focus-ring-light); }
   .node.done { border: 2px solid var(--accent-primary); background: var(--accent-primary); color: var(--text-on-accent); }
   .node.now { border: 2px solid var(--accent-primary); background: var(--bg-elevated); color: var(--text-on-light); box-shadow: 0 0 0 3px var(--bg-strong), 0 0 0 5px var(--accent-primary); }
   .node.stop { border: 2px solid var(--text-on-dark); background: var(--color-violet); color: var(--text-on-dark); }
@@ -471,12 +485,26 @@
   const STATE_WORD = { done: "done", now: "in progress", wait: "waiting", stop: "stopped" };
   const STATE_MARK = { done: "✓", now: "●", wait: "○", stop: "!" };
 
-  function node(name, state, extra) {
+  /** A button that opens the drawer at one of the job's files. */
+  function fileButton(job, file, props, children) {
+    const button = el("button", { type: "button", ...props }, children);
+    button.dataset.focus = `${job.id}/${file}`;
+    button.addEventListener("click", () => showFiles(job, file));
+    return button;
+  }
+
+  /** `link` is a job file to open, a PR URL, or null while the step has nothing to show. */
+  function node(job, name, state, link) {
+    let label = el("span", { textContent: name });
+    if (link && link.startsWith("https://github.com/")) {
+      label = el("a", { className: "step-link", href: link, textContent: `${name} ↗`, rel: "noopener noreferrer" });
+    } else if (link) {
+      label = fileButton(job, link, { className: "step-link", textContent: name, title: `Open ${link}` });
+    }
     return el("div", { className: `node ${state}` }, [
       hide(el("span", { className: "mark", textContent: STATE_MARK[state] })),
-      el("span", { textContent: name }),
+      label,
       el("span", { className: "visually-hidden", textContent: `: ${STATE_WORD[state]}` }),
-      extra,
     ]);
   }
 
@@ -487,10 +515,16 @@
       reviewsOf(job, round).forEach((value, i) => {
         const [, name, short] = REVIEWERS[i];
         const shownValue = job.round === 0 ? "PENDING" : value;
-        row.append(el("span", { className: `chip chip-${shownValue}`, title: `${name}: ${shownValue.toLowerCase()}` }, [
+        const word = shownValue.toLowerCase();
+        const parts = [
           hide(el("span", { textContent: `${short} ${MARKS[shownValue]}` })),
-          el("span", { className: "visually-hidden", textContent: ` ${name} ${shownValue.toLowerCase()}` }),
-        ]));
+          el("span", { className: "visually-hidden", textContent: ` ${name} ${word}` }),
+        ];
+        // A verdict means the review file exists, so the chip opens it.
+        const file = `round-${round}/review-${REVIEWERS[i][0]}.md`;
+        row.append(shownValue === "PENDING"
+          ? el("span", { className: `chip chip-${shownValue}`, title: `${name}: ${word}` }, parts)
+          : fileButton(job, file, { className: `chip chip-${shownValue}`, title: `${name}: ${word}. Open ${file}` }, parts));
       });
       rounds.append(row);
     }
@@ -503,12 +537,15 @@
 
   function pipeline(job) {
     const s = steps(job);
+    const doneFile = (state, file) => (state === "done" ? file : null);
+    const pr = typeof job.pr_url === "string" && job.pr_url.startsWith("https://github.com/") ? job.pr_url : null;
+    const shipLink = job.stage === "needs-human" ? "decision.md" : pr;
     const parts = [
-      ["spec", node("spec", s.spec)],
-      ["build", node("build", s.build)],
+      ["spec", node(job, "spec", s.spec, doneFile(s.spec, "spec.md"))],
+      ["build", node(job, "build", s.build, doneFile(s.build, "build.md"))],
       ["review", reviewNode(job, s.review)],
-      ["approver", node("approver", s.approver)],
-      ["ship", node(SHIP_LABEL[job.stage] || "ship", s.ship)],
+      ["approver", node(job, "approver", s.approver, doneFile(s.approver, "decision.md"))],
+      ["ship", node(job, SHIP_LABEL[job.stage] || "ship", s.ship, shipLink)],
     ];
     const list = el("ol", { className: "pipeline" });
     list.setAttribute("aria-label", `Pipeline for ${job.id}`);
@@ -522,7 +559,7 @@
 
   function row(job) {
     const open = el("button", { className: "open", type: "button", textContent: job.id });
-    open.dataset.job = job.id;
+    open.dataset.focus = job.id;
     open.addEventListener("click", () => showFiles(job));
     const head = el("div", { className: "job-head" }, [
       open,
@@ -619,7 +656,7 @@
           const meta = el("span", { className: "meta" });
           if (state.job) {
             const open = el("button", { className: "open", type: "button", textContent: state.job.id });
-            open.dataset.job = state.job.id;
+            open.dataset.focus = state.job.id;
             open.addEventListener("click", () => showFiles(state.job));
             meta.append(open, el("span", { className: "tag", textContent: state.job.stage }));
             if (state.key !== "merged" && state.job.round > 0) {
@@ -640,7 +677,7 @@
   }
 
   function render() {
-    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.job : undefined;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : undefined;
     const attention = jobs.filter((j) => ATTENTION.includes(j.stage)).length;
     $("count-jobs").textContent = jobs.length ? String(jobs.length) : "";
     $("count-review").textContent = attention ? String(attention) : "";
@@ -650,7 +687,7 @@
     renderReview();
     renderBacklog();
     if (focused) {
-      const again = document.querySelector(`[data-page]:not([hidden]) button[data-job="${CSS.escape(focused)}"]`);
+      const again = document.querySelector(`[data-page]:not([hidden]) [data-focus="${CSS.escape(focused)}"]`);
       if (again) again.focus();
     }
   }
@@ -736,7 +773,8 @@
     }
   }
 
-  async function showFiles(job) {
+  /** Opens the drawer with every file of the job, scrolled to `file` if given. */
+  async function showFiles(job, file) {
     const names = ["spec.md", "build.md"];
     for (let round = 1; round <= job.round; round++) {
       names.push(`round-${round}/rework.md`);
@@ -751,8 +789,13 @@
     }));
     const found = loaded.filter(([, body]) => body !== null);
     $("files").replaceChildren(...(found.length
-      ? found.map(([name, body]) => el("section", {}, [el("h3", { textContent: name }), el("pre", { textContent: body })]))
+      ? found.map(([name, body]) => el("section", {}, [el("h3", { textContent: name, tabIndex: -1 }), el("pre", { textContent: body })]))
       : [el("p", { textContent: "No files for this job yet." })]));
+    const target = file && [...$("files").querySelectorAll("h3")].find((h) => h.textContent === file);
+    if (target) {
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    }
   }
 
   panel.querySelector(".close").addEventListener("click", () => panel.close());
