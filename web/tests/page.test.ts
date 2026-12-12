@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { encode } from "uqr";
 import fixture from "../../api/tests/fixtures/profile.json";
+import { shareLinks } from "../src/lib/share";
 
 // Builds the site and runs the real server against a stub API.
 const webDir = new URL("..", import.meta.url).pathname;
@@ -74,7 +76,7 @@ test("W4 renders the 8 links in order with href and rel", async () => {
   const { status, html } = await load(() => Response.json(fixture));
   expect(status).toBe(200);
 
-  const links = await select(html, "main a");
+  const links = await select(html, "main section a");
   const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
   expect(expected).toHaveLength(8);
   expect(links.map((link) => link.attrs.href)).toEqual(
@@ -117,12 +119,12 @@ test("renders the header and descriptions only where they exist", async () => {
   expect(await select(html, "main a p")).toHaveLength(4);
 });
 
-test("sets the title and meta description and ships no JavaScript", async () => {
+test("sets the title and meta description and ships one script", async () => {
   const { html } = await load(() => Response.json(fixture));
   expect((await select(html, "title"))[0]?.text).toBe("Aravindh Varadharaju | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
-  expect(await select(html, "script")).toEqual([]);
+  expect(await select(html, "script")).toHaveLength(1);
 });
 
 test("does not render a group with no links", async () => {
@@ -154,4 +156,95 @@ test("W5 API failure is a 503 page with no internal detail", async () => {
   );
   expect(html).not.toContain("secret");
   expect(html).not.toContain("API returned");
+});
+
+const profileUrl = () => `${origin}/avaradharaju`;
+
+test("C2 a Share pill opens a labelled dialog popover", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const buttons = (await select(html, "button")).filter(
+    (button) => button.text.trim() === "Share",
+  );
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]?.attrs.popovertarget).toBe("share");
+  expect(buttons[0]?.attrs.type).toBe("button");
+
+  const [panel] = await select(html, "#share");
+  expect(panel?.attrs.popover).toBeDefined();
+  expect(panel?.attrs.role).toBe("dialog");
+  const labelId = panel?.attrs["aria-labelledby"] ?? "";
+  const [heading] = await select(html, `[id="${labelId}"]`);
+  expect(heading?.text.trim()).toBe("Share this page");
+});
+
+test("C3 the four share links match shareLinks for the request origin", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const links = await select(html, "#share a");
+  const expected = shareLinks(profileUrl(), fixture.name);
+  expect(links.map((link) => link.text.trim())).toEqual([
+    "X",
+    "LinkedIn",
+    "WhatsApp",
+    "Email",
+  ]);
+  // HTMLRewriter returns attribute values as written, so `&` is still `&amp;`.
+  expect(links.map((link) => link.attrs.href?.replaceAll("&amp;", "&"))).toEqual(
+    expected.map((link) => link.href),
+  );
+  for (const { attrs } of links) {
+    expect(attrs.rel).toBe("noopener noreferrer");
+    expect(attrs.target).toBeUndefined();
+  }
+});
+
+test("C4 the URL field, Copy link, status region and Close", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const [input] = await select(html, "#share input[readonly]");
+  expect(input?.attrs.value).toBe(profileUrl());
+  const [label] = await select(html, `#share label[for="${input?.attrs.id}"]`);
+  expect(label?.text.trim()).toBeTruthy();
+
+  const buttons = await select(html, "#share button");
+  expect(buttons.filter((b) => b.text.trim() === "Copy link")).toHaveLength(1);
+  expect(await select(html, '#share [role="status"]')).toHaveLength(1);
+  const close = buttons.filter((b) => b.attrs.popovertargetaction === "hide");
+  expect(close).toHaveLength(1);
+  expect(close[0]?.attrs.popovertarget).toBe("share");
+  expect(close[0]?.attrs["aria-label"]).toBe("Close");
+});
+
+test("C5 the QR code draws one rect per dark module", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const [svg] = await select(html, '#share svg[role="img"]');
+  expect(svg?.attrs["aria-label"]).toContain(profileUrl());
+  const dark = encode(profileUrl(), { border: 0 })
+    .data.flat()
+    .filter(Boolean).length;
+  expect(dark).toBeGreaterThan(0);
+  expect(await select(html, '#share svg[role="img"] rect')).toHaveLength(dark);
+  // The quiet zone is at least 4 modules on every side.
+  const [minX, minY, width] = (svg?.attrs.viewbox ?? "").split(" ").map(Number);
+  expect(minX).toBeLessThanOrEqual(-4);
+  expect(minY).toBeLessThanOrEqual(-4);
+  expect(width).toBeGreaterThanOrEqual(encode(profileUrl()).size - 2 + 8);
+});
+
+test.each<[string, () => Response]>([
+  ["404", () => Response.json({ error: "profile_not_found" }, { status: 404 })],
+  ["503", () => new Response("boom", { status: 500 })],
+])("C8 the %s page has no share modal and no script", async (_name, handler) => {
+  const { html } = await load(handler);
+  expect(await select(html, "#share")).toEqual([]);
+  expect(await select(html, "script")).toEqual([]);
+});
+
+test("an untrusted Host header does not reach the share URL", async () => {
+  respond = () => Response.json(fixture);
+  const response = await fetch(`${origin}/avaradharaju`, {
+    headers: { Host: "evil.example" },
+  });
+  const html = await response.text();
+  expect(html).not.toContain("evil.example");
+  const [input] = await select(html, "#share input[readonly]");
+  expect(input?.attrs.value).toMatch(/^http:\/\/localhost:\d+\/avaradharaju$/);
 });

@@ -1,5 +1,6 @@
 ---
 import LinkGroup from "../components/LinkGroup.astro";
+import Share from "../components/Share.astro";
 import Page from "../layouts/Page.astro";
 import { getProfile } from "../lib/api";
 
@@ -24,6 +25,10 @@ if (result.state === "not_found") {
 {
   result.state === "ok" && (
     <Page title={`${result.profile.name} | Links`} description={result.profile.bio}>
+      <Share
+        profileUrl={new URL("/" + result.profile.username, Astro.url.origin).href}
+        name={result.profile.name}
+      />
       <header>
         <div class="avatar" aria-hidden="true">
           {initials(result.profile.name)}
