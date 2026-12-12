@@ -345,45 +345,60 @@ Write the note to `round-N/rework.md`, where `N` is the next round. Resume the b
 
 - `/dashboard.html`
 - `/board.json`
+- `/backlog.md`
 - `/jobs/<job-id>/...` for `.md` files, with no `..` in the path
 
-Everything else is a 404, and every response sends `Cache-Control: no-store`.
+Everything else is a 404, and every response sends `Cache-Control: no-store`. Markdown is served as `text/plain`.
 
-One HTML file with inline CSS and JavaScript, and no external requests beyond its own folder.
+One HTML file with inline CSS and JavaScript, and no external requests beyond its own folder. It is a dark console: a sidebar of views on the left, and each job drawn as the pipeline from [The loop](#the-loop).
 
 ```text
-  Software factory
-
-  spec   build   review         approver   merged   pr-open   needs-human
-                 +------------+                                +------------+
-                 | 004-favicon|                                | 005-login  |
-                 | low        |                                | high       |
-                 | R1 S U I C |                                | Adds auth. |
-                 +------------+                                +------------+
+┌──────────────┬──────────────────────────────────────────────────────────────┐
+│ ◆ Software   │ Overview                                  Updated 12:01:03   │
+│   factory    │ [ 2 In progress ] [ 1 Needs you ] [ 1 PRs open ] [ 3 Merged ]│
+│              │                                                              │
+│ Overview     │ PIPELINE                                                     │
+│ Jobs      7  │ [1 spec] → [0 build] → [2 review] → [0 approver] → [3 merged]│
+│ Needs you 2  │   → [1 PR open] → [1 needs you]                              │
+│ Backlog   3  │                                                              │
+│              │ NEEDS YOU (2)                                                │
+│              │ ┃ 007-login  high  needs-human  round 1                      │
+│              │ ┃ Adds auth, which needs a person.                           │
+│              │ ┃ ✓spec ━ ✓build ━ ✓review ━ ○approver ─ !needs you          │
+│              │ ┃                   R1 Sec✗ UX✓ UI✓ Code✗                    │
+│ ● Live       │ IN PROGRESS (2) … SHIPPED (3) …                              │
+└──────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
-- It polls `board.json` every 2 seconds without caching, and moves each card to the column for its stage.
-- A card shows the job id, a `low`, `med` or `high` badge, and its PR link if there is one.
-- Each round has a row of four chips: Security, UX, UI and Code. The current round comes from the board. Earlier rounds come from the first line of each review file.
-- `needs-human` cards stand out and show the exact reason.
-- Clicking a card, or pressing Enter on it, opens a panel with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML.
-- A missing or empty board shows "No jobs yet. Run /factory to start one." If a poll fails, the last board stays up with "Disconnected".
+- **Views**, from the sidebar or the URL hash:
+  - **Overview:** tiles for in progress, needs you, PRs open, merged and backlog items left to do, with how many are picked up and still running; the pipeline with a count at each step, each linking to Jobs filtered to that step; then rows for jobs that need you, are in progress, and the last five merged.
+  - **Jobs:** every job, newest first, with a search box and a stage filter.
+  - **Needs you:** `needs-human` and `pr-open` jobs. The sidebar shows their count.
+  - **Backlog:** the lines of `factory/backlog.md`. A checked line means the factory picked it up, not that it is finished, so the view looks up the job id at the end of the line on the board:
+    - `[ ]` to do: unchecked.
+    - `[▶]` picked up: its job is on the board and not merged. The line shows the job id, which opens the drawer, its stage and its round, with a mint stripe, or a violet one when it is `needs-human` or `pr-open`.
+    - `[✓]` merged: struck through, with the job id.
+    - `[x]` checked, but the job is not on the board, for example after the board was cleared: the job id and "not on the board", with no stripe. The dashboard cannot tell whether it finished, so it claims neither.
+- **A job row** shows the id, a `low`, `med` or `high` tag, its stage, its round, its PR link if there is one, and the reason when it needs a human. A stripe on its left edge repeats the risk color.
+- **The job's pipeline** has five steps: spec, build, review, approver and ship. Each step is done (✓, solid mint), in progress (●, white with a mint ring), waiting (○, dashed outline) or stopped (!, violet). The review step holds one row of four chips per round: Security, UX, UI and Code. The current round comes from the board, and earlier rounds from the first line of each review file. The ship step reads `merged`, `PR open` or `needs you`. When a row is narrower than 44rem, the pipeline runs top to bottom.
+- It polls `board.json` and `backlog.md` every 2 seconds without caching, and redraws only when something changed and the drawer is closed.
+- Clicking a job id, or pressing Enter on it, opens a drawer with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML. Escape closes it and focus returns to the job.
+- A missing or empty board shows "No jobs yet. Run /factory to start one." The sidebar shows "Live", or "Disconnected" when a poll fails, and the last board stays up.
 
-Design values come from `design.md`, copied into the file's `:root` because it has to be self-contained. Fonts use the system fallback.
+Colors come from `design.md`, copied into the file's `:root` because it has to be self-contained. Text is monospace, with the system's fonts.
 
 | Element | Surface | Text |
 | --- | --- | --- |
-| Page | violet | white |
-| Card | white | navy, slate for secondary text |
-| `needs-human` card | navy | white, with a mint "Needs human" label |
-| Badge `low`, `med`, `high` | lavender, mint, navy | navy, navy, white |
-| Chip pending, `PASS`, `CHANGES` | lavender, mint, white with a 2px navy border | navy, navy, navy |
+| Page | navy | white |
+| Sidebar, tiles, job rows, the pipeline count at an empty step | navy under the white overlay (`--bg-subtle`) | white |
+| Current view in the sidebar, done step, `PASS` chip, `med` tag | mint | navy |
+| Step in progress, a pipeline count above zero, the drawer | white | navy |
+| Stopped step, `CHANGES` chip, `high` tag, sidebar counts, reason | violet | white |
+| `low` tag, file text in the drawer | lavender | navy |
 
-- Every pair above is in `design.md`'s approved list.
-- Pending chips use navy text, not slate. `design.md` approves slate on lavender, but it measures 4.4:1, below AA for 12px text.
-- On a `needs-human` card, the `high` badge is white with navy text, so it stays visible.
-- Focus rings are mint on the violet page and the navy card, and navy on white cards.
-- Badges and chips always carry text, so color is never the only signal.
+- Every pair above is in `design.md`'s approved list, except white on navy under the overlay, which measures above 9:1.
+- Steps, chips and tags always carry a symbol or a word, so color is never the only signal.
+- Focus rings are mint on navy and navy in the white drawer.
 
 ## Decisions
 
@@ -395,6 +410,7 @@ The request left these open or in conflict. Change them here before building.
 - **`.worktrees/` is ignored:** not in the request, but without it every job leaves `main` dirty. It is not `.claude/worktrees/`, which Claude Code uses for its own worktrees.
 - **Risk floor from paths:** the approver judges risk, but the orchestrator also checks the changed paths, so a builder that edits the gate cannot merge unseen.
 - **No permission rules:** the factory runs with a person answering prompts. Making it fully unattended would mean allowing pushes to a public `main`, which is a separate decision.
+- **The dashboard is a dark console:** navy, mint and violet from `design.md`, in monospace, so it reads as a tool beside the violet public page. It shows no cost, tokens or chat, because the factory records none of them.
 - **Bun serves the dashboard:** `AGENTS.md` says Bun, and a script that serves only three kinds of path exposes less than serving the whole folder.
 - **Worktrunk is required:** it gives each job its own ports and cleans up safely. `--path` and `--reap` are marked experimental, so W1 checks them, and so does every upgrade. `wt merge` is not used, because the factory runs its gate between its own merge steps.
 - **Changes to the factory itself are never low risk:** otherwise it could loosen its own rules and merge the result unseen.
@@ -417,16 +433,18 @@ The request left these open or in conflict. Change them here before building.
 - [x] F2. `SKILL.md` sets `disable-model-invocation: true` and names every agent file, stage and command.
 - [x] F3. `git check-ignore` matches `factory/board.json`, `factory/jobs/x/spec.md` and `.worktrees/x`, and does not match `dashboard.html`, `serve.ts`, `backlog.md` or the agent files.
 - [x] F4. `dashboard.html` loads nothing from another host, never uses `innerHTML`, and every color in its `:root` matches `design.md`.
-- [x] F5. `serve.ts` binds to `127.0.0.1`, returns 404 for `/serve.ts`, `/factory.test.ts`, `/jobs/../serve.ts` and `/jobs/../../AGENTS.md`, serves job files as plain text, and sends `Cache-Control: no-store`. Bun resolves `..` before the handler sees a path, so the test checks where such a path lands.
+- [x] F5. `serve.ts` binds to `127.0.0.1`, returns 404 for `/serve.ts`, `/factory.test.ts`, `/jobs/../serve.ts` and `/jobs/../../AGENTS.md`, serves the backlog and job files as plain text, and sends `Cache-Control: no-store`. Bun resolves `..` before the handler sees a path, so the test checks where such a path lands.
 
 ### Dashboard (by hand, with a sample board)
 
-- [x] D1. One job in each of the seven stages appears in the right column with the right badge.
-- [x] D2. Editing `board.json` moves a card and fills a chip within 3 seconds, with no reload.
+- [x] D1. One job in each of the seven stages shows the right pipeline state, tag and view.
+- [x] D2. Editing `board.json` moves a job along its pipeline and fills a chip within 3 seconds, with no reload.
 - [x] D3. A two-round job shows two rows of chips, and round 1 keeps its `CHANGES`.
 - [x] D4. A job file containing `<script>` and `<img onerror>` shows as text and runs nothing.
 - [x] D5. Missing board, empty board and stopped server each show their message.
-- [ ] D6. An axe scan (the axe DevTools browser extension) reports no WCAG AA violations, and the keyboard opens and closes the panel.
+- [ ] D6. An axe scan (the axe DevTools browser extension) reports no WCAG AA violations, and the keyboard opens and closes the drawer.
+- [x] D7. The Backlog view lists `backlog.md`, and the pipeline lays out without sideways scrolling from 320 to 1280px.
+- [x] D8. A backlog line whose job is running shows as picked up with its stage, not struck through; a merged one is struck through; and one whose job is missing from the board shows "not on the board".
 
 ### Loop (real runs of `/factory`)
 
