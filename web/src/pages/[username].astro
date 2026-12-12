@@ -30,9 +30,19 @@ if (result.state === "not_found") {
         name={result.profile.name}
       />
       <header>
-        <div class="avatar" aria-hidden="true">
-          {initials(result.profile.name)}
-        </div>
+        {result.profile.avatar_url ? (
+          <img
+            class="avatar"
+            src={result.profile.avatar_url}
+            alt={result.profile.name}
+            width="96"
+            height="96"
+          />
+        ) : (
+          <div class="avatar monogram" aria-hidden="true">
+            {initials(result.profile.name)}
+          </div>
+        )}
         <h1>{result.profile.name}</h1>
         <p class="bio">{result.profile.bio}</p>
         <p class="location">{result.profile.location}</p>
@@ -66,12 +76,20 @@ if (result.state === "not_found") {
   }
 
   .avatar {
-    display: grid;
-    place-items: center;
     width: var(--avatar-size);
     height: var(--avatar-size);
     margin-bottom: var(--space-5);
     border-radius: var(--radius-pill);
+  }
+
+  img.avatar {
+    object-fit: cover;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .monogram {
+    display: grid;
+    place-items: center;
     background: var(--accent-primary);
     color: var(--text-on-accent);
     font: var(--text-display-lg);

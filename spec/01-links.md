@@ -20,7 +20,9 @@ This section is the source for the copy. Groups and links appear in this order.
 - Bio: `Senior Staff Data Engineer at BILL. I build scalable, governed, AI-ready data platforms.`
 - Location: `San Jose, California`
 
-The avatar is a monogram of the name's initials, `AV`.
+- Avatar: `https://github.com/avaradharaju.png`, the public avatar of the GitHub link below.
+
+The header shows the avatar photo as a circle with a soft shadow. When `avatar_url` is `null`, it shows the default avatar instead: a monogram of the name's initials, `AV`.
 
 ### Group 1: Find me online (`icons`)
 
@@ -65,6 +67,7 @@ Descriptions:
   "name": "Aravindh Varadharaju",
   "bio": "...",
   "location": "San Jose, California",
+  "avatar_url": "https://github.com/avaradharaju.png",
   "groups": [
     {
       "id": "featured",
@@ -84,6 +87,7 @@ Descriptions:
 ```
 
 - Group ids are `social`, `featured` and `experience`. `layout` is `icons`, `featured` or `cards`.
+- `avatar_url` is an `https` URL or `null`.
 - `description` is `null` on social links.
 - An unknown username returns 404 with `{"error": "profile_not_found"}`.
 
@@ -110,7 +114,7 @@ Descriptions:
 All values are tokens from `design.md`. The background is violet at the top and fades to white toward the bottom of the page, so the header sits on violet and the cards on the lighter part. The layout follows a creator link-in-bio page: a centered header with an avatar and a row of social icons, then stacked cards.
 
 ```text
-              ( AV )            mint avatar, on violet
+              ( photo )         round photo with a soft shadow, on violet
         Aravindh Varadharaju
    Senior Staff Data Engineer ...
         San Jose, California
@@ -131,7 +135,8 @@ All values are tokens from `design.md`. The background is violet at the top and 
 | Element | Surface | Text | Type | Shape |
 | --- | --- | --- | --- | --- |
 | Page | violet fading to white | white | `--text-body-lg` | one centered column, 560px max |
-| Avatar | mint | navy | `--text-display-lg` | circle, 96px |
+| Avatar photo | violet | | | circle, 96px, `object-fit: cover`, `--shadow-soft` |
+| Avatar monogram (no photo) | mint | navy | `--text-display-lg` | circle, 96px |
 | Name (`h1`) | violet | white | `--text-display-xl` | |
 | Bio | violet | white | `--text-body-lg` | |
 | Location | violet | white | `--text-body-sm` | |

@@ -110,9 +110,28 @@ test("an unknown social id falls back to its title as text", async () => {
   expect((await select(html, ".icons .title"))[0]?.text).toBe("Mastodon");
 });
 
+test("C4 renders the avatar photo when avatar_url is set", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const images = await select(html, "header img.avatar");
+  expect(images).toHaveLength(1);
+  expect(images[0]?.attrs.src).toBe(fixture.avatar_url);
+  expect(images[0]?.attrs.alt).toBe("Aravindh Varadharaju");
+  expect(images[0]?.attrs.width).toBe("96");
+  expect(images[0]?.attrs.height).toBe("96");
+  expect(await select(html, "header .monogram")).toEqual([]);
+  const header = (await select(html, "header")).map((h) => h.text).join("");
+  expect(header).not.toMatch(/\bAV\b/);
+});
+
+test("C5 falls back to the AV monogram when avatar_url is null", async () => {
+  const profile = { ...structuredClone(fixture), avatar_url: null };
+  const { html } = await load(() => Response.json(profile));
+  expect(await select(html, "header img")).toEqual([]);
+  expect((await select(html, "header .monogram"))[0]?.text.trim()).toBe("AV");
+});
+
 test("renders the header and descriptions only where they exist", async () => {
   const { html } = await load(() => Response.json(fixture));
-  expect((await select(html, "header .avatar"))[0]?.text.trim()).toBe("AV");
   expect((await select(html, "header .location"))[0]?.text).toBe(
     fixture.location,
   );

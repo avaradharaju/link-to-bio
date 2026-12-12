@@ -22,6 +22,15 @@ describe("getProfile", () => {
     });
   });
 
+  test("C3 accepts a null avatar_url", async () => {
+    const profile = { ...structuredClone(fixture), avatar_url: null };
+    respond = () => Response.json(profile);
+    expect<unknown>(await getProfile("avaradharaju")).toEqual({
+      state: "ok",
+      profile,
+    });
+  });
+
   test("encodes the username into one path segment", async () => {
     let path = "";
     respond = (request) => {
@@ -50,6 +59,14 @@ describe("getProfile", () => {
     ["malformed JSON", () => new Response("{")],
     ["the wrong shape", () => Response.json({ username: "x" })],
     ["a script URL", () => Response.json(withUrl("javascript:alert(1)"))],
+    [
+      "an http avatar_url",
+      () =>
+        Response.json({
+          ...fixture,
+          avatar_url: "http://github.com/avaradharaju.png",
+        }),
+    ],
   ])("W2 maps %s to unavailable", async (_name, handler) => {
     respond = handler;
     expect((await getProfile("avaradharaju")).state).toBe("unavailable");

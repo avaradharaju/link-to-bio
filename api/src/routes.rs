@@ -113,6 +113,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a6_avatar_url_is_https() {
+        let (_, profile) = get_json("/api/profiles/avaradharaju").await;
+        let url = profile["avatar_url"].as_str().unwrap();
+        assert_eq!(url, "https://github.com/avaradharaju.png");
+        let uri: Uri = url.parse().unwrap();
+        assert_eq!(uri.scheme_str(), Some("https"));
+        assert_eq!(uri.host(), Some("github.com"));
+    }
+
+    #[tokio::test]
     async fn a5_unknown_username_is_not_found() {
         let (status, body) = get_json("/api/profiles/nobody").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
