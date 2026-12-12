@@ -89,7 +89,7 @@ Descriptions:
 
 ### Web
 
-- `/[username]` renders on request from the API, with no client JavaScript.
+- `/[username]` renders on request from the API, with client JavaScript only for Copy link in the share modal.
 - A `null` description renders no element.
 - Links open in the same tab with `rel="noopener noreferrer nofollow ugc"`.
 - `icons` links show the brand icon for `linkedin`, `x`, `github` and `instagram`, with the title as the accessible name. Any other id shows its title as text.
@@ -97,6 +97,13 @@ Descriptions:
 - If the API is down, the page says "This page is unavailable. Try again shortly." with status 503 and no internal detail.
 - A group with no links is not rendered.
 - The page title is `Aravindh Varadharaju | Links` and the meta description is the bio.
+
+### Share
+
+- A `Share` pill above the avatar opens a native popover modal with a QR code, the profile URL with a Copy link button, and share links for X, LinkedIn, WhatsApp and Email.
+- The profile URL is the request origin plus the API's `username`. Only allowed hosts in `web/astro.config.mjs` may set the origin.
+- The modal opens and closes without JavaScript. Copy link is the page's only script.
+- Job `002-social-share-modal` holds the full behavior.
 
 ## Design
 

@@ -83,6 +83,16 @@
   --icon-button-size: 48px;
   --icon-size: 24px;
   --backdrop: linear-gradient(180deg, var(--bg-primary) 30%, var(--bg-primary-end));
+
+  /* Share modal sizes */
+  --weight-regular: 400;
+  --weight-bold: 700;
+  --qr-size: 192px;
+  --share-panel-width: min(var(--page-width), calc(100vw - 2 * var(--space-4)));
+  --share-panel-max-height: calc(100dvh - 2 * var(--space-4));
+  --share-input-min: 12rem;
+  --toast-min-height: 1.25rem;
+  --scrim: rgba(19, 31, 96, 0.6);
 }
 
 @media (min-width: 768px) {

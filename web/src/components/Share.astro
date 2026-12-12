@@ -1,0 +1,260 @@
+---
+import { QR_QUIET_ZONE, qrMatrix, shareLinks } from "../lib/share";
+
+interface Props {
+  profileUrl: string;
+  name: string;
+}
+
+const { profileUrl, name } = Astro.props;
+const matrix = qrMatrix(profileUrl);
+const viewSize = matrix.length + 2 * QR_QUIET_ZONE;
+const modules = matrix.flatMap((row, y) =>
+  row.flatMap((dark, x) => (dark ? [{ x, y }] : [])),
+);
+---
+
+<div class="bar">
+  <button type="button" class="open" popovertarget="share">Share</button>
+</div>
+
+<div id="share" popover role="dialog" aria-labelledby="share-title">
+  <button
+    type="button"
+    class="close"
+    popovertarget="share"
+    popovertargetaction="hide"
+    aria-label="Close"
+  >
+    <span aria-hidden="true">×</span>
+  </button>
+  {/* Not an h2: the page's h2s are the link group titles. */}
+  <p id="share-title" class="title" role="heading" aria-level="2">
+    Share this page
+  </p>
+  <svg
+    class="qr"
+    role="img"
+    aria-label={`QR code for ${profileUrl}`}
+    viewBox={`${-QR_QUIET_ZONE} ${-QR_QUIET_ZONE} ${viewSize} ${viewSize}`}
+    shape-rendering="crispEdges"
+  >
+    {modules.map(({ x, y }) => <rect x={x} y={y} width="1" height="1" />)}
+  </svg>
+  <label for="share-url">Profile link</label>
+  <div class="copy">
+    <input id="share-url" type="text" readonly value={profileUrl} />
+    <button type="button" class="pill navy" data-copy>Copy link</button>
+  </div>
+  <ul role="list">
+    {
+      shareLinks(profileUrl, name).map((link) => (
+        <li>
+          <a class="pill lavender" href={link.href} rel="noopener noreferrer">
+            {link.label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="toast" role="status"></p>
+</div>
+
+<script>
+  import { copyLink } from "../lib/copy";
+
+  const panel = document.getElementById("share");
+  const button = panel?.querySelector<HTMLButtonElement>("[data-copy]");
+  const input = panel?.querySelector<HTMLInputElement>("input");
+  const status = panel?.querySelector<HTMLElement>('[role="status"]');
+  if (button && input && status) {
+    button.addEventListener("click", () => {
+      // Missing outside secure contexts, despite the DOM type.
+      const clipboard: Clipboard | undefined = navigator.clipboard;
+      void copyLink(input.value, clipboard, status, input);
+    });
+  }
+</script>
+
+<style>
+  .bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4);
+  }
+
+  button,
+  a,
+  input {
+    font: var(--text-body-sm);
+    font-weight: var(--weight-bold);
+  }
+
+  button {
+    border: none;
+    cursor: pointer;
+  }
+
+  .open,
+  .pill,
+  .close {
+    display: inline-grid;
+    place-items: center;
+    min-height: var(--touch-target);
+    padding-inline: var(--space-5);
+    border-radius: var(--radius-pill);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-fast) var(--ease-out-smooth),
+      color var(--duration-fast) var(--ease-out-smooth);
+  }
+
+  .open {
+    background: var(--bg-subtle);
+    color: var(--text-on-dark);
+  }
+
+  .open:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+  }
+
+  [popover] {
+    width: var(--share-panel-width);
+    max-height: var(--share-panel-max-height);
+    margin: auto;
+    padding: var(--space-6);
+    border: none;
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    color: var(--text-on-light);
+    box-shadow: var(--shadow-soft);
+    overflow-wrap: anywhere;
+  }
+
+  [popover]:popover-open {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: center;
+  }
+
+  [popover]::backdrop {
+    background: var(--scrim);
+  }
+
+  [popover] :focus-visible {
+    outline: var(--focus-outline-light);
+    outline-offset: var(--focus-offset);
+  }
+
+  .close {
+    justify-self: end;
+    width: var(--touch-target);
+    padding: 0;
+    background: var(--bg-secondary);
+    color: var(--text-on-light);
+    font: var(--text-heading-md);
+  }
+
+  .title {
+    margin-top: calc(-1 * var(--space-8));
+    font: var(--text-heading-md);
+    letter-spacing: var(--text-heading-md-tracking);
+    text-align: center;
+  }
+
+  .qr {
+    display: block;
+    width: var(--qr-size);
+    max-width: 100%;
+    height: auto;
+    background: var(--bg-elevated);
+    fill: var(--text-on-light);
+  }
+
+  label {
+    justify-self: stretch;
+    color: var(--text-muted);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+    text-transform: uppercase;
+  }
+
+  .copy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-self: stretch;
+    margin-top: calc(-1 * var(--space-2));
+  }
+
+  input {
+    flex: 1 1 var(--share-input-min);
+    min-width: 0;
+    min-height: var(--touch-target);
+    padding-inline: var(--space-4);
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--bg-secondary);
+    color: var(--text-on-light);
+    font-weight: var(--weight-regular);
+  }
+
+  .copy .pill {
+    flex: 1 0 auto;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    list-style: none;
+  }
+
+  .navy {
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
+  }
+
+  .lavender {
+    background: var(--bg-secondary);
+    color: var(--text-on-light);
+  }
+
+  .open:hover,
+  .pill:hover,
+  .close:hover {
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
+  }
+
+  .toast {
+    min-height: var(--toast-min-height);
+    font: var(--text-body-sm);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .open,
+    .pill,
+    .close {
+      transition:
+        background-color var(--duration-fast) var(--ease-out-smooth),
+        color var(--duration-fast) var(--ease-out-smooth),
+        transform var(--duration-base) var(--ease-out-smooth);
+    }
+
+    .open:hover,
+    .pill:hover,
+    .close:hover {
+      transform: var(--hover-lift);
+    }
+
+    .open:active,
+    .pill:active,
+    .close:active {
+      transform: var(--press-scale);
+    }
+  }
+</style>

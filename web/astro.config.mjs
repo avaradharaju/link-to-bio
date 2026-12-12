@@ -7,6 +7,15 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 8082 },
   output: "server",
   adapter: node({ mode: "standalone" }),
+  // Astro.url trusts the Host header only for these hosts, so the share URL
+  // and QR code cannot be pointed elsewhere. Any other Host falls back to localhost.
+  // A deployed domain goes here when a later spec adds one.
+  security: {
+    allowedDomains: [
+      { protocol: "http", hostname: "127.0.0.1" },
+      { protocol: "http", hostname: "localhost" },
+    ],
+  },
   // Only the weights the page uses. Files are self-hosted at build time.
   fonts: [
     {
