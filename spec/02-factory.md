@@ -381,6 +381,7 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
     - `[x]` checked, but the job is not on the board, for example after the board was cleared: the job id and "not on the board", with no stripe. The dashboard cannot tell whether it finished, so it claims neither.
 - **A job row** shows the id, a `low`, `med` or `high` tag, its stage, its round, its PR link if there is one, and the reason when it needs a human. A stripe on its left edge repeats the risk color.
 - **The job's pipeline** has five steps: spec, build, review, approver and ship. Each step is done (✓, solid mint), in progress (●, white with a mint ring), waiting (○, dashed outline) or stopped (!, violet). The review step holds one row of four chips per round: Security, UX, UI and Code. The current round comes from the board, and earlier rounds from the first line of each review file. The ship step reads `merged`, `PR open` or `needs you`. When a row is narrower than 44rem, the pipeline runs top to bottom.
+- **Steps link to their files.** A step's name opens the drawer at its file once the step is done: spec at `spec.md`, build at `build.md`, approver at `decision.md`. A chip with a verdict opens that round's review file. The ship step opens the PR when there is one, or `decision.md` when the job needs you. A step that is waiting or in progress has no link, because its file may not exist yet.
 - It polls `board.json` and `backlog.md` every 2 seconds without caching, and redraws only when something changed and the drawer is closed.
 - Clicking a job id, or pressing Enter on it, opens a drawer with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML. Escape closes it and focus returns to the job.
 - A missing or empty board shows "No jobs yet. Run /factory to start one." The sidebar shows "Live", or "Disconnected" when a poll fails, and the last board stays up.
@@ -445,6 +446,7 @@ The request left these open or in conflict. Change them here before building.
 - [ ] D6. An axe scan (the axe DevTools browser extension) reports no WCAG AA violations, and the keyboard opens and closes the drawer.
 - [x] D7. The Backlog view lists `backlog.md`, and the pipeline lays out without sideways scrolling from 320 to 1280px.
 - [x] D8. A backlog line whose job is running shows as picked up with its stage, not struck through; a merged one is struck through; and one whose job is missing from the board shows "not on the board".
+- [x] D9. A done step, a chip with a verdict and the ship step each open their own file or PR; a waiting step and a `PENDING` chip are not links.
 
 ### Loop (real runs of `/factory`)
 
