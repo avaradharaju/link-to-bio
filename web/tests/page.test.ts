@@ -248,3 +248,51 @@ test("an untrusted Host header does not reach the share URL", async () => {
   const [input] = await select(html, "#share input[readonly]");
   expect(input?.attrs.value).toMatch(/^http:\/\/localhost:\d+\/avaradharaju$/);
 });
+
+const faviconFile = () => Bun.file(`${webDir}public/favicon.svg`).text();
+
+test("favicon C1 is an svg root with the svg namespace and a square viewBox", async () => {
+  const svg = await faviconFile();
+  const [root] = await select(svg, "svg");
+  expect(svg.trimStart().startsWith("<svg")).toBe(true);
+  expect(root?.attrs.xmlns).toBe("http://www.w3.org/2000/svg");
+  const [, , width, height] = (root?.attrs.viewbox ?? "").split(/\s+/).map(Number);
+  expect(width).toBeGreaterThan(0);
+  expect(width).toBe(height);
+});
+
+test("favicon C2 uses only mint and navy", async () => {
+  const colors = (await faviconFile()).match(/#[0-9a-f]{3,8}\b/gi) ?? [];
+  expect(new Set(colors.map((color) => color.toUpperCase()))).toEqual(
+    new Set(["#30FFB4", "#131F60"]),
+  );
+});
+
+test("favicon C3 has no script, foreignObject, handlers or external refs", async () => {
+  const svg = await faviconFile();
+  expect(svg).not.toMatch(/<script/i);
+  expect(svg).not.toMatch(/<foreignObject/i);
+  expect(svg).not.toMatch(/\son[a-z]+\s*=/i);
+  expect(svg).not.toMatch(/href\s*=\s*["']?\s*(https?:|\/\/)/i);
+});
+
+test("favicon C4 the server serves the checked-in file as svg", async () => {
+  const response = await fetch(`${origin}/favicon.svg`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type") ?? "").toMatch(/^image\/svg\+xml/);
+  expect(await response.text()).toBe(await faviconFile());
+});
+
+test.each<[string, number, () => Response]>([
+  ["profile", 200, () => Response.json(fixture)],
+  ["404", 404, () => Response.json({ error: "profile_not_found" }, { status: 404 })],
+  ["503", 503, () => new Response("boom", { status: 500 })],
+])("favicon C5 the %s page links the icon once in head", async (_name, code, handler) => {
+  const { status, html } = await load(handler);
+  expect(status).toBe(code);
+  const icons = await select(html, 'head link[rel="icon"]');
+  expect(icons).toHaveLength(1);
+  expect(icons[0]?.attrs.href).toBe("/favicon.svg");
+  expect(icons[0]?.attrs.type).toBe("image/svg+xml");
+  expect(await select(html, 'link[rel="icon"]')).toHaveLength(1);
+});
