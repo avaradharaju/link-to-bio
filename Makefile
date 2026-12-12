@@ -1,19 +1,29 @@
 .DEFAULT_GOAL := check
-.PHONY: check check-web check-api dev dev-web dev-api
+.PHONY: check check-web check-api check-factory dev dev-web dev-api factory
 
-# Page on http://127.0.0.1:8082/avaradharaju, API on 8083. Ctrl-C stops both.
+WEB_PORT ?= 8082
+API_PORT ?= 8083
+
+# Page on http://127.0.0.1:$(WEB_PORT)/avaradharaju, API on $(API_PORT). Ctrl-C stops both.
 dev:
 	cd web && bun install --frozen-lockfile
 	cd api && cargo build
 	$(MAKE) -j2 dev-api dev-web
 
 dev-web:
-	cd web && bun run dev
+	cd web && API_URL=http://127.0.0.1:$(API_PORT) bun run dev --port $(WEB_PORT)
 
 dev-api:
-	cd api && cargo run
+	cd api && API_ADDR=127.0.0.1:$(API_PORT) cargo run
 
-check: check-api check-web
+# Factory dashboard on http://127.0.0.1:8084/dashboard.html.
+factory:
+	bun factory/serve.ts
+
+check: check-api check-web check-factory
+
+check-factory:
+	cd factory && bun test
 
 check-web:
 	cd web && bun install --frozen-lockfile
