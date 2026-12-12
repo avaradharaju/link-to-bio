@@ -553,7 +553,7 @@
       ["Merged", count(["merged"]), false],
       ["Backlog to do", backlog.filter((b) => !b.done).length, false],
     ];
-    const pickedUp = backlog.filter((b) => b.done && backlogState(b).key !== "merged").length;
+    const pickedUp = backlog.filter((b) => ["running", "attention"].includes(backlogState(b).key)).length;
     $("tiles").replaceChildren(...tiles.map(([name, n, hot]) =>
       el("div", { className: hot ? "tile hot" : "tile" }, [
         el("b", { textContent: String(n) }),
@@ -605,7 +605,8 @@
   function backlogState(item) {
     if (!item.done) return { key: "todo", box: "[ ]", word: "To do" };
     const job = jobs.find((j) => j.id === item.jobId);
-    if (!job) return { key: "picked", box: "[x]", word: "Picked up", job: null };
+    // Usually finished long ago and the board was cleared, but the dashboard cannot know.
+    if (!job) return { key: "offboard", box: "[x]", word: "Checked, job not on the board", job: null };
     if (job.stage === "merged") return { key: "merged", box: "[✓]", word: "Merged", job };
     const key = ATTENTION.includes(job.stage) ? "attention" : "running";
     return { key, box: "[▶]", word: `Picked up, ${job.stage}`, job };
@@ -624,8 +625,9 @@
             if (state.key !== "merged" && state.job.round > 0) {
               meta.append(el("span", { className: "tag", textContent: `round ${state.job.round}` }));
             }
-          } else if (state.key === "picked") {
-            meta.append(el("span", { textContent: item.jobId || "" }), el("span", { className: "tag", textContent: "picked up" }));
+          } else if (state.key === "offboard") {
+            if (item.jobId) meta.append(el("span", { textContent: item.jobId }));
+            meta.append(el("span", { textContent: "not on the board" }));
           }
           return el("li", { className: state.key }, [
             hide(el("span", { className: "box", textContent: state.box })),
