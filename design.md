@@ -1,6 +1,6 @@
 # Creator Violet Design System
 
-Bright, friendly creator-store look: a saturated violet canvas, mint actions and crisp white and navy cards with bold type. Product-agnostic.
+Bright, friendly creator-store look: a saturated violet canvas that fades to white, mint actions and crisp white and navy cards with bold type. Product-agnostic.
 
 - **Contrast over decoration:** separate surfaces with bold color, not subtle shadows or hairline borders.
 - **Tactile geometry:** pill-shaped actions, large soft corners on containers.
@@ -16,14 +16,13 @@ Each value is defined once below. In code, reference tokens, never raw values.
   --color-violet: #6355FF;    /* signature canvas */
   --color-mint: #30FFB4;      /* electric mint, actions and highlights */
   --color-navy: #131F60;      /* deep navy, dark surfaces and ink */
-  --color-midnight: #00106D;  /* deepest blue, gradient end */
   --color-lavender: #F1F0FF;  /* pale violet tint */
   --color-white: #FFFFFF;
   --color-slate: #6B7085;     /* muted neutral */
 
   /* Surfaces */
   --bg-primary: var(--color-violet);   /* page or section backdrop */
-  --bg-primary-end: var(--color-midnight); /* where the backdrop gradient ends */
+  --bg-primary-end: var(--color-white); /* the backdrop fades from violet to this */
   --bg-secondary: var(--color-lavender); /* alternate sections, hover on white */
   --bg-elevated: var(--color-white);   /* containers */
   --bg-strong: var(--color-navy);      /* dark containers */
@@ -41,7 +40,8 @@ Each value is defined once below. In code, reference tokens, never raw values.
   /* Borders and focus */
   --border-subtle: rgba(19, 31, 96, 0.08);
   --border-strong: var(--color-navy);
-  --focus-ring: var(--color-mint);        /* violet and navy canvases; use navy on light */
+  --focus-ring: var(--color-mint);        /* violet and navy canvases */
+  --focus-ring-light: var(--color-navy);  /* white, lavender and the light end of the backdrop */
 }
 ```
 
@@ -50,6 +50,7 @@ Approved text and icon pairings (all meet WCAG AA):
 | Surface | Foreground |
 | --- | --- |
 | violet | white (all text). Mint only for non-text, such as focus rings |
+| backdrop fade (violet to white) | no text. Put text on its own surface, such as a navy label or a card |
 | navy | white, mint |
 | mint | navy |
 | white, lavender | navy (primary), slate (secondary) |

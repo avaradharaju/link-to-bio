@@ -99,22 +99,22 @@ Descriptions:
 
 ## Design
 
-All values are tokens from `design.md`. The layout follows a creator link-in-bio page: a centered header with an avatar and a row of social icons, then stacked cards.
+All values are tokens from `design.md`. The background is violet at the top and fades to white toward the bottom of the page, so the header sits on violet and the cards on the lighter part. The layout follows a creator link-in-bio page: a centered header with an avatar and a row of social icons, then stacked cards.
 
 ```text
-              ( AV )            mint avatar
+              ( AV )            mint avatar, on violet
         Aravindh Varadharaju
    Senior Staff Data Engineer ...
         San Jose, California
          (in)  (X)  (gh)        round icon buttons
 
-  FEATURED
+  (FEATURED)                    navy label; background fading to white
   +--------------------------------+
   | Mindful Coach               -> |  white
   | My first LLM-powered app...    |
   +--------------------------------+
 
-  EXPERIENCE
+  (EXPERIENCE)
   (  Senior Staff Data Engineer... )  navy pill
   (  Since 2022. Run the ...       )
   (two more)
@@ -122,21 +122,21 @@ All values are tokens from `design.md`. The layout follows a creator link-in-bio
 
 | Element | Surface | Text | Type | Shape |
 | --- | --- | --- | --- | --- |
-| Page | violet | white | `--text-body-lg` | one centered column, 560px max |
+| Page | violet fading to white | white | `--text-body-lg` | one centered column, 560px max |
 | Avatar | mint | navy | `--text-display-lg` | circle, 96px |
 | Name (`h1`) | violet | white | `--text-display-xl` | |
 | Bio | violet | white | `--text-body-lg` | |
 | Location | violet | white | `--text-body-sm` | |
 | Social icon | translucent white | white | 24px icon | circle, 48px |
-| Group title (`h2`) | violet | white | `--text-label`, uppercase | |
-| Featured card | white | navy title, slate description | `--text-display-lg` title | `--radius-xl`, `--space-6` padding |
+| Group title (`h2`) | navy | white | `--text-label`, uppercase | pill, `--space-1` by `--space-3` padding |
+| Featured card | white | navy title, slate description | `--text-display-lg` title | `--radius-xl`, `--space-6` padding, `--shadow-soft` |
 | Experience card | navy | white | `--text-heading-sm` title, `--text-body-sm` description | `--radius-xl`, `--space-4` by `--space-6` padding, centered text |
 
 - Spacing: `--space-3` between icons, `--space-3` between cards, `--space-10` between groups, `--space-4` page gutter on mobile.
 - The whole card is one link. Its title wraps and is never cut off.
 - Each group is a `section` labelled by its `h2`, with its links in a `ul`.
 - Hover: `translateY(-2px)` with `--shadow-crisp`; the featured card turns lavender, experience cards and icons turn mint with navy text. Press: `scale(0.985)`.
-- Focus: 2px mint outline, 3px offset. The offset puts it on the violet canvas.
+- Focus: 2px outline, 3px offset. Mint on the social icons, which sit on violet; navy on the cards, which sit on the lighter part of the fade.
 - Under `prefers-reduced-motion`, color changes stay and movement stops.
 
 ## Testing criteria

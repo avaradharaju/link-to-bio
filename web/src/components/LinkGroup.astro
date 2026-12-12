@@ -49,11 +49,16 @@ const knownIcons = new Set(["linkedin", "x", "github"]);
     margin-top: var(--space-10);
   }
 
+  /* A navy pill keeps the label readable wherever it lands on the fade. */
   h2 {
-    margin-bottom: var(--space-3);
+    width: fit-content;
+    margin: 0 auto var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--bg-strong);
+    color: var(--text-on-dark);
     font: var(--text-label);
     letter-spacing: var(--text-label-tracking);
-    text-align: center;
     text-transform: uppercase;
   }
 
@@ -72,9 +77,14 @@ const knownIcons = new Set(["linkedin", "x", "github"]);
       color var(--duration-fast) var(--ease-out-smooth);
   }
 
+  /* Cards sit on the light part of the fade; icons stay on violet. */
   a:focus-visible {
-    outline: var(--focus-outline);
+    outline: var(--focus-outline-light);
     outline-offset: var(--focus-offset);
+  }
+
+  .icons a:focus-visible {
+    outline: var(--focus-outline);
   }
 
   p {
@@ -88,6 +98,7 @@ const knownIcons = new Set(["linkedin", "x", "github"]);
 
   .icons h2 {
     position: absolute;
+    padding: 0;
     width: var(--hairline);
     height: var(--hairline);
     overflow: hidden;
@@ -126,6 +137,7 @@ const knownIcons = new Set(["linkedin", "x", "github"]);
     border-radius: var(--radius-xl);
     background: var(--bg-elevated);
     color: var(--text-on-light);
+    box-shadow: var(--shadow-soft);
   }
 
   .featured .title,

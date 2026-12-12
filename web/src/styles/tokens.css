@@ -3,13 +3,12 @@
   --color-violet: #6355FF;
   --color-mint: #30FFB4;
   --color-navy: #131F60;
-  --color-midnight: #00106D;
   --color-lavender: #F1F0FF;
   --color-white: #FFFFFF;
   --color-slate: #6B7085;
 
   --bg-primary: var(--color-violet);
-  --bg-primary-end: var(--color-midnight);
+  --bg-primary-end: var(--color-white);
   --bg-secondary: var(--color-lavender);
   --bg-elevated: var(--color-white);
   --bg-strong: var(--color-navy);
@@ -25,6 +24,7 @@
   --border-subtle: rgba(19, 31, 96, 0.08);
   --border-strong: var(--color-navy);
   --focus-ring: var(--color-mint);
+  --focus-ring-light: var(--color-navy);
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -72,6 +72,7 @@
   --hover-lift: translateY(-2px);
   --press-scale: scale(0.985);
   --focus-outline: 2px solid var(--focus-ring);
+  --focus-outline-light: 2px solid var(--focus-ring-light);
   --focus-offset: 3px;
 
   /* Links page sizes, from spec/01-links.md */
@@ -81,7 +82,7 @@
   --avatar-size: 96px;
   --icon-button-size: 48px;
   --icon-size: 24px;
-  --backdrop: linear-gradient(180deg, var(--bg-primary) 55%, var(--bg-primary-end));
+  --backdrop: linear-gradient(180deg, var(--bg-primary) 30%, var(--bg-primary-end));
 }
 
 @media (min-width: 768px) {
