@@ -80,6 +80,11 @@ static AVARADHARAJU: Profile = Profile {
                 ),
                 social("x", "X", "https://x.com/avaradharaju"),
                 social("github", "GitHub", "https://github.com/avaradharaju"),
+                social(
+                    "instagram",
+                    "Instagram",
+                    "https://www.instagram.com/aravindh03",
+                ),
             ],
         },
         Group {

@@ -84,7 +84,7 @@ mod tests {
             .iter()
             .map(|group| (group["id"].as_str().unwrap(), links(group).len()))
             .collect();
-        assert_eq!(summary, [("social", 3), ("featured", 1), ("experience", 3)]);
+        assert_eq!(summary, [("social", 4), ("featured", 1), ("experience", 3)]);
     }
 
     #[tokio::test]

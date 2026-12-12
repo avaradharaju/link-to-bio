@@ -70,13 +70,13 @@ async function select(html: string, selector: string) {
   return found;
 }
 
-test("W4 renders the 7 links in order with href and rel", async () => {
+test("W4 renders the 8 links in order with href and rel", async () => {
   const { status, html } = await load(() => Response.json(fixture));
   expect(status).toBe(200);
 
   const links = await select(html, "main a");
   const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
-  expect(expected).toHaveLength(7);
+  expect(expected).toHaveLength(8);
   expect(links.map((link) => link.attrs.href)).toEqual(
     expected.map((link) => link.url),
   );
@@ -93,8 +93,9 @@ test("W3 social icons are named by the link title", async () => {
     "LinkedIn",
     "X",
     "GitHub",
+    "Instagram",
   ]);
-  expect(await select(html, ".icons a svg")).toHaveLength(3);
+  expect(await select(html, ".icons a svg")).toHaveLength(4);
 });
 
 test("an unknown social id falls back to its title as text", async () => {
