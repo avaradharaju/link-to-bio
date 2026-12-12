@@ -8,7 +8,7 @@ interface Props {
 
 const { group } = Astro.props;
 const headingId = `group-${group.id}`;
-const knownIcons = new Set(["linkedin", "x", "github"]);
+const knownIcons = new Set(["linkedin", "x", "github", "instagram"]);
 ---
 
 <section aria-labelledby={headingId} class={group.layout}>

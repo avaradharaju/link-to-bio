@@ -29,6 +29,7 @@ The avatar is a monogram of the name's initials, `AV`.
 | `linkedin` | LinkedIn | https://www.linkedin.com/in/aravindhvaradharaju |
 | `x` | X | https://x.com/avaradharaju |
 | `github` | GitHub | https://github.com/avaradharaju |
+| `instagram` | Instagram | https://www.instagram.com/aravindh03 |
 
 ### Group 2: Featured (`featured`)
 
@@ -91,7 +92,7 @@ Descriptions:
 - `/[username]` renders on request from the API, with no client JavaScript.
 - A `null` description renders no element.
 - Links open in the same tab with `rel="noopener noreferrer nofollow ugc"`.
-- `icons` links show the brand icon for `linkedin`, `x` and `github`, with the title as the accessible name. Any other id shows its title as text.
+- `icons` links show the brand icon for `linkedin`, `x`, `github` and `instagram`, with the title as the accessible name. Any other id shows its title as text.
 - An unknown username shows a "Profile not found" page with status 404.
 - If the API is down, the page says "This page is unavailable. Try again shortly." with status 503 and no internal detail.
 - A group with no links is not rendered.
@@ -106,7 +107,7 @@ All values are tokens from `design.md`. The background is violet at the top and 
         Aravindh Varadharaju
    Senior Staff Data Engineer ...
         San Jose, California
-         (in)  (X)  (gh)        round icon buttons
+      (in)  (X)  (gh)  (ig)     round icon buttons
 
   (FEATURED)                    navy label; background fading to white
   +--------------------------------+
@@ -144,7 +145,7 @@ All values are tokens from `design.md`. The background is violet at the top and 
 ### API (`cargo test`, through the router)
 
 - [ ] A1. `GET /api/profiles/avaradharaju` returns 200 and JSON matching a checked-in fixture.
-- [ ] A2. The groups are `social`, `featured`, `experience`, in that order, with 3, 1 and 3 links.
+- [ ] A2. The groups are `social`, `featured`, `experience`, in that order, with 4, 1 and 3 links.
 - [ ] A3. Every link id and URL is unique, and every URL parses as `https`.
 - [ ] A4. Every featured and experience link has a description. No social link has one.
 - [ ] A5. An unknown username returns 404 with `profile_not_found`.
@@ -154,17 +155,17 @@ All values are tokens from `design.md`. The background is violet at the top and 
 - [ ] W1. The typed API module parses the same fixture as A1, so a shape change fails on one side.
 - [ ] W2. It maps 404, 5xx, network failure and malformed JSON to the right error state.
 - [ ] W3. Social icons have the link title as their accessible name.
-- [ ] W4. The rendered page has 7 profile links in order, each with the right `href` and `rel`.
+- [ ] W4. The rendered page has 8 profile links in order, each with the right `href` and `rel`.
 - [ ] W5. Unknown username gives 404 and API down gives 503, each with its message.
 
 ### Browser (run by hand before done)
 
 - [ ] B1. At 320, 768 and 1280px there is no horizontal scroll or clipped text.
-- [ ] B2. Tab reaches all 7 links in visual order with a visible focus ring, and Enter opens each one.
+- [ ] B2. Tab reaches all 8 links in visual order with a visible focus ring, and Enter opens each one.
 - [ ] B3. An accessibility scan reports no WCAG AA violations.
 - [ ] B4. With JavaScript disabled, every link shows and works.
 - [ ] B5. With reduced motion on, nothing moves on hover or press.
-- [ ] B6. Each of the 7 links opens the intended page.
+- [ ] B6. Each of the 8 links opens the intended page.
 
 ### Done
 
