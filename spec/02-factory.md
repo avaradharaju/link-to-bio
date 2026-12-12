@@ -371,10 +371,14 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```
 
 - **Views**, from the sidebar or the URL hash:
-  - **Overview:** tiles for in progress, needs you, PRs open, merged and backlog items left; the pipeline with a count at each step, each linking to Jobs filtered to that step; then rows for jobs that need you, are in progress, and the last five merged.
+  - **Overview:** tiles for in progress, needs you, PRs open, merged and backlog items left to do, with how many are picked up; the pipeline with a count at each step, each linking to Jobs filtered to that step; then rows for jobs that need you, are in progress, and the last five merged.
   - **Jobs:** every job, newest first, with a search box and a stage filter.
   - **Needs you:** `needs-human` and `pr-open` jobs. The sidebar shows their count.
-  - **Backlog:** the lines of `factory/backlog.md`, with done items struck through.
+  - **Backlog:** the lines of `factory/backlog.md`. A checked line means the factory picked it up, not that it is finished, so the view looks up the job id at the end of the line on the board:
+    - `[ ]` to do: unchecked.
+    - `[▶]` picked up: its job is on the board and not merged. The line shows the job id, which opens the drawer, its stage and its round, with a mint stripe, or a violet one when it is `needs-human` or `pr-open`.
+    - `[✓]` merged: struck through, with the job id.
+    - `[x]` picked up, but the job is not on the board, for example after the board was cleared: the job id and "picked up".
 - **A job row** shows the id, a `low`, `med` or `high` tag, its stage, its round, its PR link if there is one, and the reason when it needs a human. A stripe on its left edge repeats the risk color.
 - **The job's pipeline** has five steps: spec, build, review, approver and ship. Each step is done (✓, solid mint), in progress (●, white with a mint ring), waiting (○, dashed outline) or stopped (!, violet). The review step holds one row of four chips per round: Security, UX, UI and Code. The current round comes from the board, and earlier rounds from the first line of each review file. The ship step reads `merged`, `PR open` or `needs you`. When a row is narrower than 44rem, the pipeline runs top to bottom.
 - It polls `board.json` and `backlog.md` every 2 seconds without caching, and redraws only when something changed and the drawer is closed.
@@ -440,6 +444,7 @@ The request left these open or in conflict. Change them here before building.
 - [x] D5. Missing board, empty board and stopped server each show their message.
 - [ ] D6. An axe scan (the axe DevTools browser extension) reports no WCAG AA violations, and the keyboard opens and closes the drawer.
 - [x] D7. The Backlog view lists `backlog.md`, and the pipeline lays out without sideways scrolling from 320 to 1280px.
+- [x] D8. A backlog line whose job is running shows as picked up with its stage, not struck through; a merged one is struck through; and one whose job is missing from the board shows as picked up.
 
 ### Loop (real runs of `/factory`)
 

@@ -251,9 +251,25 @@
 
   /* Backlog */
   .backlog { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .backlog li { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-subtle); }
+  .backlog li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-left: 4px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
   .backlog .box { flex: none; font-weight: 700; }
-  .backlog li.done { background: none; text-decoration: line-through; }
+  .backlog .what { flex: 1 1 20rem; min-width: 0; }
+  .backlog .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .backlog .meta .open { margin: 0; font-size: 0.8125rem; }
+  .backlog li.running { border-left-color: var(--accent-primary); }
+  .backlog li.attention { border-left-color: var(--color-violet); }
+  .backlog li.merged { background: none; }
+  .backlog li.merged .what { text-decoration: line-through; }
+  .tile .sub { display: block; font-size: 0.75rem; }
 
   /* Detail drawer */
   dialog {
@@ -535,10 +551,15 @@
       ["Needs you", count(ATTENTION), count(ATTENTION) > 0],
       ["PRs open", count(["pr-open"]), false],
       ["Merged", count(["merged"]), false],
-      ["Backlog", backlog.filter((b) => !b.done).length, false],
+      ["Backlog to do", backlog.filter((b) => !b.done).length, false],
     ];
+    const pickedUp = backlog.filter((b) => b.done && backlogState(b).key !== "merged").length;
     $("tiles").replaceChildren(...tiles.map(([name, n, hot]) =>
-      el("div", { className: hot ? "tile hot" : "tile" }, [el("b", { textContent: String(n) }), el("span", { textContent: name })])));
+      el("div", { className: hot ? "tile hot" : "tile" }, [
+        el("b", { textContent: String(n) }),
+        el("span", { textContent: name }),
+        name === "Backlog to do" && pickedUp ? el("span", { className: "sub", textContent: `${pickedUp} picked up` }) : null,
+      ])));
 
     const stepLink = (name, stage) => {
       const n = count([stage]);
@@ -576,13 +597,43 @@
     fill("list-review", jobs.filter((j) => ATTENTION.includes(j.stage)), "Nothing needs you.");
   }
 
+  /**
+   * What a backlog line means now. The factory checks a line off when its job
+   * starts and appends the job id, so a checked line is "picked up", and only
+   * the job's stage on the board says whether it is still running.
+   */
+  function backlogState(item) {
+    if (!item.done) return { key: "todo", box: "[ ]", word: "To do" };
+    const job = jobs.find((j) => j.id === item.jobId);
+    if (!job) return { key: "picked", box: "[x]", word: "Picked up", job: null };
+    if (job.stage === "merged") return { key: "merged", box: "[✓]", word: "Merged", job };
+    const key = ATTENTION.includes(job.stage) ? "attention" : "running";
+    return { key, box: "[▶]", word: `Picked up, ${job.stage}`, job };
+  }
+
   function renderBacklog() {
     $("list-backlog").replaceChildren(...(backlog.length
-      ? backlog.map((item) => el("li", { className: item.done ? "done" : "" }, [
-          hide(el("span", { className: "box", textContent: item.done ? "[x]" : "[ ]" })),
-          el("span", { className: "visually-hidden", textContent: item.done ? "Done: " : "To do: " }),
-          el("span", { textContent: item.text }),
-        ]))
+      ? backlog.map((item) => {
+          const state = backlogState(item);
+          const meta = el("span", { className: "meta" });
+          if (state.job) {
+            const open = el("button", { className: "open", type: "button", textContent: state.job.id });
+            open.dataset.job = state.job.id;
+            open.addEventListener("click", () => showFiles(state.job));
+            meta.append(open, el("span", { className: "tag", textContent: state.job.stage }));
+            if (state.key !== "merged" && state.job.round > 0) {
+              meta.append(el("span", { className: "tag", textContent: `round ${state.job.round}` }));
+            }
+          } else if (state.key === "picked") {
+            meta.append(el("span", { textContent: item.jobId || "" }), el("span", { className: "tag", textContent: "picked up" }));
+          }
+          return el("li", { className: state.key }, [
+            hide(el("span", { className: "box", textContent: state.box })),
+            el("span", { className: "visually-hidden", textContent: `${state.word}: ` }),
+            el("span", { className: "what", textContent: item.text }),
+            meta.childNodes.length ? meta : null,
+          ]);
+        })
       : [el("li", {}, [el("span", { textContent: "The backlog is empty. Add lines like - [ ] Add a favicon to factory/backlog.md." })])]));
   }
 
@@ -624,7 +675,11 @@
 
   function parseBacklog(md) {
     return (md || "").split("\n").map((line) => /^- \[( |x)\] (.+)$/.exec(line.trim()))
-      .filter(Boolean).map((m) => ({ done: m[1] === "x", text: m[2] }));
+      .filter(Boolean).map((m) => {
+        // "- [x] Add a favicon (004-favicon)": the job id the factory appended.
+        const id = /\s*\((\d{3}-[a-z0-9-]{1,40})\)$/.exec(m[2]);
+        return { done: m[1] === "x", text: id ? m[2].slice(0, id.index) : m[2], jobId: id ? id[1] : null };
+      });
   }
 
   async function loadEarlierRounds() {
