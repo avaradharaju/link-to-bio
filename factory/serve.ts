@@ -15,7 +15,7 @@ const TYPES: Record<string, string> = {
 
 /** The file a request path may read, or null for a 404. */
 export function route(path: string): string | null {
-  if (path === "/dashboard.html" || path === "/board.json" || JOB_FILE.test(path)) {
+  if (["/dashboard.html", "/board.json", "/backlog.md"].includes(path) || JOB_FILE.test(path)) {
     return join(root, path);
   }
   return null;

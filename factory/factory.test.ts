@@ -124,7 +124,7 @@ describe("F5 serve.ts", () => {
   });
 
   // Bun resolves ".." before the handler sees the path, so these test where it lands.
-  test.each(["/serve.ts", "/factory.test.ts", "/backlog.md", "/jobs/../serve.ts", "/jobs/../../AGENTS.md", "/"])(
+  test.each(["/serve.ts", "/factory.test.ts", "/jobs/../serve.ts", "/jobs/../../AGENTS.md", "/"])(
     "%s is a 404",
     async (path) => {
       const response = await get(path);
@@ -132,6 +132,13 @@ describe("F5 serve.ts", () => {
       expect(response.headers.get("cache-control")).toBe("no-store");
     },
   );
+
+  test("serves the backlog as plain text", async () => {
+    const response = await get("/backlog.md");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toStartWith("text/plain");
+    expect(await response.text()).toContain("# Factory backlog");
+  });
 
   test("serves job markdown as plain text", async () => {
     const jobs = `${repo}factory/jobs`;
