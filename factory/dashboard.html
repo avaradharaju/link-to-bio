@@ -195,6 +195,9 @@
   .tag.risk-medium { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--text-on-accent); }
   .tag.risk-high { background: var(--color-violet); border-color: var(--color-violet); color: var(--text-on-dark); }
   .job-head a { margin-left: auto; color: inherit; font-weight: 700; text-underline-offset: 3px; }
+  .job-info { display: grid; gap: var(--space-1); }
+  .job-title { margin: 0; overflow-wrap: anywhere; }
+  .job-time { margin: 0; font-size: 0.75rem; }
   .reason { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-violet); }
 
   /* The pipeline: spec → build → review (four reviewers) → approver → ship */
@@ -215,6 +218,7 @@
     text-align: center;
   }
   .node .mark { font-size: 1rem; line-height: 1; }
+  .step-time { font-size: 0.6875rem; }
   .step-link {
     padding: 0;
     border: 0;
@@ -374,6 +378,8 @@
     <ol class="flow" id="flow" aria-label="Jobs at each step"></ol>
     <h2>Needs you <span class="n" id="n-attention"></span></h2>
     <ul class="jobs" id="list-attention"></ul>
+    <h2>Queue <span class="n" id="n-queue"></span></h2>
+    <ul class="jobs" id="list-queue"></ul>
     <h2>In progress <span class="n" id="n-active"></span></h2>
     <ul class="jobs" id="list-active"></ul>
     <h2>Shipped <span class="n" id="n-shipped"></span></h2>
@@ -388,7 +394,7 @@
       <label class="visually-hidden" for="stage">Stage</label>
       <select id="stage">
         <option value="">All stages</option>
-        <option>spec</option><option>build</option><option>review</option><option>approver</option>
+        <option>queued</option><option>spec</option><option>build</option><option>review</option><option>approver</option>
         <option>merged</option><option>pr-open</option><option>needs-human</option>
       </select>
     </div>
@@ -417,39 +423,17 @@
 <script>
   "use strict";
 
-  const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+  // pure:start
+  // Everything up to pure:end touches no DOM, so factory.test.ts can run it.
+  const STAGES = ["queued", "spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
   const ACTIVE = ["spec", "build", "review", "approver"];
   const ATTENTION = ["needs-human", "pr-open"];
+  const OUTCOMES = ["merged", "pr-open", "needs-human"];
   const REVIEWERS = [["security", "Security", "Sec"], ["ux", "UX", "UX"], ["ui", "UI", "UI"], ["code", "Code", "Code"]];
   const MARKS = { PENDING: "…", PASS: "✓", CHANGES: "✗" };
   const RISKS = { low: "low", medium: "med", high: "high" };
   const JOB_ID = /^\d{3}-[a-z0-9-]{1,40}$/;
-  const EMPTY = "No jobs yet. Run /factory to start one.";
-
-  const $ = (id) => document.getElementById(id);
-  const panel = $("panel");
   const earlier = new Map(); // Verdicts of finished rounds, read once from each review file.
-  let jobs = [];
-  let backlog = [];
-  let shown = "";
-  let connected = null;
-
-  function el(tag, props, children) {
-    const node = document.createElement(tag);
-    Object.assign(node, props);
-    for (const child of children || []) if (child) node.append(child);
-    return node;
-  }
-
-  function hide(node) {
-    node.setAttribute("aria-hidden", "true");
-    return node;
-  }
-
-  async function text(path) {
-    const response = await fetch(path, { cache: "no-store" });
-    return response.ok ? response.text() : null;
-  }
 
   function verdict(fileText) {
     const first = (fileText || "").split("\n")[0].trim();
@@ -470,15 +454,126 @@
   /** Each step's state: done, now, wait or stop. */
   function steps(job) {
     const at = STAGES.indexOf(job.stage);
-    const state = (index) => (at > index ? "done" : at === index ? "now" : "wait");
+    const state = (stage) => {
+      const index = STAGES.indexOf(stage);
+      return at > index ? "done" : at === index ? "now" : "wait";
+    };
     if (job.stage === "needs-human") {
       const reviewed = job.round > 0 && reviewsOf(job, job.round).every((v) => v !== "PENDING");
       return { spec: "done", build: job.round > 0 ? "done" : "stop", review: job.round > 0 ? "done" : "wait",
         approver: reviewed ? "done" : "wait", ship: "stop" };
     }
     const shipped = job.stage === "merged" || job.stage === "pr-open";
-    return { spec: state(0), build: state(1), review: state(2), approver: state(3),
+    return { spec: state("spec"), build: state("build"), review: state("review"), approver: state("approver"),
       ship: job.stage === "merged" ? "done" : shipped ? "now" : "wait" };
+  }
+
+  /** How many of the current round's four reviews are in. */
+  function reviewsIn(job) {
+    return job.round > 0 ? reviewsOf(job, job.round).filter((v) => v !== "PENDING").length : 0;
+  }
+
+  /** A queued job's place in the queue (1 is next), or null if it is not queued. */
+  function queuePosition(job, all) {
+    if (job.stage !== "queued") return null;
+    const ids = all.filter((j) => j.stage === "queued").map((j) => j.id).sort();
+    return ids.indexOf(job.id) + 1;
+  }
+
+  /**
+   * Time spent in each stage, from `history`: { stage: { ms, running } }.
+   * A stage entered twice adds up. The last stage runs until `now` unless it is an outcome.
+   */
+  function stageDurations(job, now) {
+    const history = job.history || [];
+    const out = {};
+    history.forEach((entry, i) => {
+      const last = i === history.length - 1;
+      const end = last ? now : Date.parse(history[i + 1].at);
+      const ms = Math.max(0, end - Date.parse(entry.at));
+      out[entry.stage] = { ms: (out[entry.stage] ? out[entry.stage].ms : 0) + ms, running: last && !OUTCOMES.includes(entry.stage) };
+    });
+    return out;
+  }
+
+  /** Time in the current stage and since the job was queued, or null without `history`. */
+  function timeline(job, now) {
+    const history = job.history || [];
+    if (!history.length) return null;
+    const since = (entry) => Math.max(0, now - Date.parse(entry.at));
+    return { inStage: since(history[history.length - 1]), total: since(history[0]) };
+  }
+
+  /** 45s, 3m 10s, 1h 5m, 2d 3h. */
+  function formatDuration(ms) {
+    const s = Math.floor(Math.max(0, ms) / 1000);
+    if (s < 60) return `${s}s`;
+    if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+    return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+  }
+
+  function clean(raw) {
+    const list = raw && Array.isArray(raw.jobs) ? raw.jobs : [];
+    return list.filter((job) => job && JOB_ID.test(job.id) && STAGES.includes(job.stage))
+      .map((job) => ({
+        ...job,
+        round: Number.isInteger(job.round) && job.round > 0 ? job.round : 0,
+        title: typeof job.title === "string" ? job.title.slice(0, 120) : null,
+        history: (Array.isArray(job.history) ? job.history : [])
+          .filter((e) => e && STAGES.includes(e.stage) && typeof e.at === "string" && !Number.isNaN(Date.parse(e.at)))
+          .map((e) => ({ stage: e.stage, at: e.at })),
+      }));
+  }
+
+  function parseBacklog(md) {
+    return (md || "").split("\n").map((line) => /^- \[( |x)\] (.+)$/.exec(line.trim()))
+      .filter(Boolean).map((m) => {
+        // "- [x] Add a favicon (004-favicon)": the job id the factory appended.
+        const id = /\s*\((\d{3}-[a-z0-9-]{1,40})\)$/.exec(m[2]);
+        return { done: m[1] === "x", text: id ? m[2].slice(0, id.index) : m[2], jobId: id ? id[1] : null };
+      });
+  }
+
+  // pure:end
+
+  const EMPTY = "No jobs yet. Run /factory to start one.";
+
+  const $ = (id) => document.getElementById(id);
+  const panel = $("panel");
+  const live = []; // [node, text()] pairs, refreshed on every poll so times keep counting.
+  let jobs = [];
+  let backlog = [];
+  let shown = "";
+  let connected = null;
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    for (const child of children || []) if (child) node.append(child);
+    return node;
+  }
+
+  function hide(node) {
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+
+  /** A span whose text is recomputed on every poll. */
+  function liveSpan(className, textOf) {
+    const span = el("span", { className, textContent: textOf(Date.now()) });
+    live.push([span, textOf]);
+    return span;
+  }
+
+  function tick() {
+    const now = Date.now();
+    for (const [span, textOf] of live) span.textContent = textOf(now);
+  }
+
+  async function text(path) {
+    const response = await fetch(path, { cache: "no-store" });
+    return response.ok ? response.text() : null;
   }
 
   const SHIP_LABEL = { merged: "merged", "pr-open": "PR open", "needs-human": "needs you" };
@@ -493,8 +588,15 @@
     return button;
   }
 
+  /** How long a step took, or has taken so far, from `history`; null when waiting or unknown. */
+  function stepTime(job, stage, state) {
+    if (state !== "done" && state !== "now") return null;
+    if (!stageDurations(job, Date.now())[stage]) return null;
+    return liveSpan("step-time", (now) => formatDuration(stageDurations(job, now)[stage].ms));
+  }
+
   /** `link` is a job file to open, a PR URL, or null while the step has nothing to show. */
-  function node(job, name, state, link) {
+  function node(job, name, state, link, time) {
     let label = el("span", { textContent: name });
     if (link && link.startsWith("https://github.com/")) {
       label = el("a", { className: "step-link", href: link, textContent: `${name} ↗`, rel: "noopener noreferrer" });
@@ -505,6 +607,7 @@
       hide(el("span", { className: "mark", textContent: STATE_MARK[state] })),
       label,
       el("span", { className: "visually-hidden", textContent: `: ${STATE_WORD[state]}` }),
+      time,
     ]);
   }
 
@@ -531,6 +634,8 @@
     return el("div", { className: `node review ${state}` }, [
       el("span", { textContent: "review" }),
       el("span", { className: "visually-hidden", textContent: `: ${STATE_WORD[state]}` }),
+      stepTime(job, "review", state),
+      job.stage === "review" ? el("span", { className: "step-time", textContent: `${reviewsIn(job)} of 4 in` }) : null,
       rounds,
     ]);
   }
@@ -541,10 +646,10 @@
     const pr = typeof job.pr_url === "string" && job.pr_url.startsWith("https://github.com/") ? job.pr_url : null;
     const shipLink = job.stage === "needs-human" ? "decision.md" : pr;
     const parts = [
-      ["spec", node(job, "spec", s.spec, doneFile(s.spec, "spec.md"))],
-      ["build", node(job, "build", s.build, doneFile(s.build, "build.md"))],
+      ["spec", node(job, "spec", s.spec, doneFile(s.spec, "spec.md"), stepTime(job, "spec", s.spec))],
+      ["build", node(job, "build", s.build, doneFile(s.build, "build.md"), stepTime(job, "build", s.build))],
       ["review", reviewNode(job, s.review)],
-      ["approver", node(job, "approver", s.approver, doneFile(s.approver, "decision.md"))],
+      ["approver", node(job, "approver", s.approver, doneFile(s.approver, "decision.md"), stepTime(job, "approver", s.approver))],
       ["ship", node(job, SHIP_LABEL[job.stage] || "ship", s.ship, shipLink)],
     ];
     const list = el("ol", { className: "pipeline" });
@@ -564,15 +669,21 @@
     const head = el("div", { className: "job-head" }, [
       open,
       job.risk in RISKS ? el("span", { className: `tag risk-${job.risk}`, textContent: RISKS[job.risk] }) : null,
-      el("span", { className: "tag", textContent: job.stage }),
+      el("span", { className: "tag", textContent: job.stage === "queued" ? `queued #${queuePosition(job, jobs)}` : job.stage }),
       job.round > 0 ? el("span", { className: "tag", textContent: `round ${job.round}` }) : null,
     ]);
     if (typeof job.pr_url === "string" && job.pr_url.startsWith("https://github.com/")) {
       const number = job.pr_url.split("/").pop();
       head.append(el("a", { href: job.pr_url, textContent: `PR #${number} ↗`, rel: "noopener noreferrer" }));
     }
+    const title = job.title ? el("p", { className: "job-title", textContent: job.title }) : null;
+    const time = timeline(job, Date.now()) ? el("p", { className: "job-time" }, [liveSpan("", (now) => {
+      const t = timeline(job, now);
+      return `in ${job.stage} for ${formatDuration(t.inStage)} · ${formatDuration(t.total)} since queued`;
+    })]) : null;
+    const info = title || time ? el("div", { className: "job-info" }, [title, time]) : null;
     const reason = job.stage === "needs-human" && job.reason ? el("p", { className: "reason", textContent: job.reason }) : null;
-    return el("li", { className: `job risk-${job.risk || "none"}` }, [head, reason, pipeline(job)]);
+    return el("li", { className: `job risk-${job.risk || "none"}` }, [head, info, reason, pipeline(job)]);
   }
 
   function fill(listId, list, emptyText) {
@@ -584,6 +695,7 @@
   function renderOverview() {
     const count = (stages) => jobs.filter((j) => stages.includes(j.stage)).length;
     const tiles = [
+      ["Queued", count(["queued"]), false],
       ["In progress", count(ACTIVE), false],
       ["Needs you", count(ATTENTION), count(ATTENTION) > 0],
       ["PRs open", count(["pr-open"]), false],
@@ -603,9 +715,9 @@
       return el("a", { href: `#jobs/${stage}`, className: n > 0 ? "busy" : "" }, [
         el("b", { textContent: String(n) }), el("span", { textContent: name })]);
     };
-    // Four steps in a row, then the three outcomes a job can end in.
+    // The queue and four steps in a row, then the three outcomes a job can end in.
     $("flow").replaceChildren(
-      ...["spec", "build", "review", "approver"].map((stage) => el("li", {}, [stepLink(stage, stage)])),
+      ...["queued", "spec", "build", "review", "approver"].map((stage) => el("li", {}, [stepLink(stage, stage)])),
       el("li", {}, [el("div", { className: "outcomes" }, [
         el("span", { className: "outcomes-name", textContent: "ship" }),
         stepLink("merged", "merged"), stepLink("PR open", "pr-open"), stepLink("needs you", "needs-human"),
@@ -613,12 +725,15 @@
     );
 
     const attention = jobs.filter((j) => ATTENTION.includes(j.stage));
+    const queue = jobs.filter((j) => j.stage === "queued").sort((a, b) => queuePosition(a, jobs) - queuePosition(b, jobs));
     const active = jobs.filter((j) => ACTIVE.includes(j.stage));
     const shipped = jobs.filter((j) => j.stage === "merged").slice(-5).reverse();
     $("n-attention").textContent = `(${attention.length})`;
+    $("n-queue").textContent = `(${queue.length})`;
     $("n-active").textContent = `(${active.length})`;
     $("n-shipped").textContent = `(${count(["merged"])})`;
     fill("list-attention", attention, jobs.length ? "Nothing needs you." : EMPTY);
+    fill("list-queue", queue, "Nothing queued.");
     fill("list-active", active, "Nothing in progress.");
     fill("list-shipped", shipped, "Nothing merged yet.");
   }
@@ -679,6 +794,7 @@
   function render() {
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : undefined;
     const attention = jobs.filter((j) => ATTENTION.includes(j.stage)).length;
+    live.length = 0;
     $("count-jobs").textContent = jobs.length ? String(jobs.length) : "";
     $("count-review").textContent = attention ? String(attention) : "";
     $("count-backlog").textContent = backlog.filter((b) => !b.done).length || "";
@@ -704,21 +820,6 @@
       $("stage").value = stage;
       renderJobs();
     }
-  }
-
-  function clean(raw) {
-    const list = raw && Array.isArray(raw.jobs) ? raw.jobs : [];
-    return list.filter((job) => job && JOB_ID.test(job.id) && STAGES.includes(job.stage))
-      .map((job) => ({ ...job, round: Number.isInteger(job.round) && job.round > 0 ? job.round : 0 }));
-  }
-
-  function parseBacklog(md) {
-    return (md || "").split("\n").map((line) => /^- \[( |x)\] (.+)$/.exec(line.trim()))
-      .filter(Boolean).map((m) => {
-        // "- [x] Add a favicon (004-favicon)": the job id the factory appended.
-        const id = /\s*\((\d{3}-[a-z0-9-]{1,40})\)$/.exec(m[2]);
-        return { done: m[1] === "x", text: id ? m[2].slice(0, id.index) : m[2], jobId: id ? id[1] : null };
-      });
   }
 
   async function loadEarlierRounds() {
@@ -771,6 +872,7 @@
       shown = next;
       render();
     }
+    tick();
   }
 
   /** Opens the drawer with every file of the job, scrolled to `file` if given. */

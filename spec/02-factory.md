@@ -8,7 +8,9 @@ Status: approved on 2026-12-12. Claude Code behavior checked against its docs, a
 
 In: the `/factory` skill, seven agents, a job board, a dashboard, a backlog, and a test that keeps them consistent.
 
-Out: running two jobs at once, hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
+In, since job 003: a queue of jobs on the board and up to 3 jobs running side by side, with per-job progress on the dashboard.
+
+Out: jobs started from two Claude Code sessions at once, or a queue shared between sessions; changing the limit of 3 at runtime, priorities, reordering or cancelling queued jobs; hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
 
 A viewer should understand the whole factory in a few minutes. If a file needs more explaining than this spec gives it, make the file simpler.
 
@@ -122,7 +124,16 @@ factory/
       "branch": "factory/003-rate-limiting",
       "builder": "a1b2c3d4",
       "risk": "low",
+      "title": "Rate limit sign-in and sign-up",
       "stage": "merged",
+      "history": [
+        { "stage": "queued", "at": "2026-12-12T10:00:00Z" },
+        { "stage": "spec", "at": "2026-12-12T10:00:05Z" },
+        { "stage": "build", "at": "2026-12-12T10:03:40Z" },
+        { "stage": "review", "at": "2026-12-12T10:21:10Z" },
+        { "stage": "approver", "at": "2026-12-12T10:30:02Z" },
+        { "stage": "merged", "at": "2026-12-12T10:34:51Z" }
+      ],
       "round": 1,
       "pr_url": null,
       "reason": null,
@@ -136,17 +147,21 @@ factory/
 | --- | --- |
 | `builder` | agent ID to resume, or `null` before the builder starts |
 | `risk` | `low`, `medium`, `high`, or `null` until the spec exists |
-| `stage` | `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human` |
+| `title` | the feature text, cut to 120 characters, or `null` |
+| `stage` | `queued`, `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human`. `queued`: on the board, nothing spawned yet. |
+| `history` | `{ "stage": "<stage>", "at": "<ISO 8601 UTC time>" }`, one entry appended each time the stage changes, starting with `queued`. The time comes from `date -u +%Y-%m-%dT%H:%M:%SZ`. |
 | `round` | `0` before the first review, then the current round |
 | `pr_url` | the PR link, or `null` |
 | `reason` | one line when the stage is `needs-human`, else `null` |
 | `reviews` | per reviewer: `PENDING`, `PASS` or `CHANGES`. Reset to `PENDING` each round. |
 
+Jobs from before job 003 have no `title` or `history`. The dashboard draws them without times, so the board needs no migration.
+
 Only the orchestrator writes this file. It writes a temporary file and renames it, so the dashboard never reads half a file. If the file is missing, it starts as `{ "jobs": [] }`.
 
 ### `factory/backlog.md`
 
-A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next` takes the first unchecked line. It is checked off with the job id when the job **starts**, so a stuck job is not picked up twice: `- [x] Add a favicon (004-favicon)`.
+A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next [n]` takes the first `n` unchecked lines. Each is checked off with its job id when the job is **created** and queued, so a line is never picked up twice: `- [x] Add a favicon (004-favicon)`.
 
 ## Agents
 
@@ -281,7 +296,7 @@ API=$(wt step eval "{{ ('ux-api-' ~ branch) | hash_port }}")
 ---
 name: factory
 description: Run a feature through the software factory, from spec to merge.
-argument-hint: <feature> | next | approve <job-id> | rework <job-id> <note>
+argument-hint: <feature> | next [n] | approve <job-id> | rework <job-id> <note>
 disable-model-invocation: true
 ---
 ```
@@ -294,17 +309,31 @@ disable-model-invocation: true
 
 | Command | Does |
 | --- | --- |
-| `/factory <feature>` | Runs a new job through the loop |
-| `/factory next` | Runs the first unchecked item in `backlog.md`, or says the backlog is empty |
+| `/factory <feature>` | Adds one new job as `queued` and starts it straight away |
+| `/factory next [n]` | Starts any `queued` jobs that have a free slot, oldest id first, then queues up to `n` unchecked items from `backlog.md` (default 1, at most 10), or says the backlog is empty |
 | `/factory approve <job-id>` | Merges a `needs-human` or `pr-open` job into `main` and pushes. If the PR was already merged on GitHub (`gh pr view --repo avaradharaju/link-to-bio --json state`), it only runs step 5 of Merge. |
 | `/factory rework <job-id> <note>` | Sends a `needs-human` or `pr-open` job back to the builder |
 
 An unknown job id, or a job in the wrong stage, changes nothing and prints the reason.
 
+### The queue and parallel jobs
+
+The board is the queue. The backlog stays the list of ideas.
+
+- A job is **active** while its stage is `spec`, `build`, `review` or `approver`. At most 3 jobs are active at once, which is 3 builders and up to 12 reviewers in flight. The limit is a constant in `SKILL.md` and here, not a setting.
+- `/factory next [n]` first starts any `queued` jobs already on the board, oldest id first. Then it takes up to `n` unchecked backlog lines. Each gets its own job id, numbered one after another, is checked off with that id, and goes on the board as `queued`. Above 10 counts as 10, so one command cannot empty a long backlog by mistake.
+- A free slot goes to the `queued` job with the lowest id.
+- The orchestrator moves every active job forward together. It may spawn agents for different jobs in the same message, and when any agent finishes it handles that job's next step. The per-job rules stay the same.
+- Shipping runs for one job at a time. Merge steps 1 to 5, the PR push, and any write to `main` run for one job, start to finish, before another job ships. Other jobs keep building and reviewing meanwhile. Merge step 3 then tests the second job against the first.
+- A failed step sends only that job to `needs-human`. The other jobs carry on.
+- Worktrees, ports and job folders already belong to one job each, so they need no change to run side by side.
+
 ### Running a job
 
+Each stage change appends an entry to the job's `history`.
+
 1. **Preflight.** The root checkout is on `main`. Run `git fetch origin`. If local `main` has commits that `origin/main` lacks, stop and list them, because the merge would publish them. Uncommitted changes are fine. If `wt` is missing, stop and print the install command.
-2. **Spec.** Add the job to the board at stage `spec` and spawn `spec-writer`. Copy `RISK` to the board.
+2. **Spec.** Move the job from `queued` to `spec` and spawn `spec-writer`. Copy `RISK` to the board.
 3. **Build.** Create the worktree with the command below. Spawn the builder and save its agent ID on the board.
 4. **Review.** Create `round-N/`, set all four reviews to `PENDING`, and spawn the four reviewers in one message. Update each chip when its file lands.
 5. **Wait for all.** The round ends only when all four review files exist. Never resume the builder mid-round. If a reviewer finishes without a valid file, run it once more, then escalate.
@@ -333,11 +362,11 @@ wt switch --create factory/<job-id> --base origin/main --path .worktrees/<job-id
 
 **Escalate**: set the stage to `needs-human` with the reason. Keep the worktree and push nothing.
 
-If a step fails, such as a conflict, a red gate or a rejected push, abort any merge in progress, set `needs-human` with the reason, and stop. Never force-push, never `git reset --hard`, never pass `-D` or `--force` to `wt remove`, and never skip the gate. This applies to `/factory approve` too: approval accepts the risk, not a failing gate.
+If a step fails, such as a conflict, a red gate or a rejected push, abort any merge in progress, set that job to `needs-human` with the reason, and stop work on it. Other jobs carry on. Never force-push, never `git reset --hard`, never pass `-D` or `--force` to `wt remove`, and never skip the gate. This applies to `/factory approve` too: approval accepts the risk, not a failing gate.
 
 ### Rework
 
-Write the note to `round-N/rework.md`, where `N` is the next round. Resume the builder pointed at that file, then run the loop from step 4 with a fresh limit of two rounds. A `pr-open` job pushes its new commits to the same PR.
+Write the note to `round-N/rework.md`, where `N` is the next round. Set the stage to `build` and resume the builder pointed at that file, then run the loop from step 4 with a fresh limit of two rounds. A `pr-open` job pushes its new commits to the same PR. A reworked job starts at once, even when 3 jobs are active; no `queued` job starts until fewer than 3 are.
 
 ## Dashboard
 
@@ -355,33 +384,36 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```text
 ┌──────────────┬──────────────────────────────────────────────────────────────┐
 │ ◆ Software   │ Overview                                  Updated 12:01:03   │
-│   factory    │ [ 2 In progress ] [ 1 Needs you ] [ 1 PRs open ] [ 3 Merged ]│
+│   factory    │ [ 2 Queued ] [ 2 In progress ] [ 1 Needs you ] [ 1 PRs ] …   │
 │              │                                                              │
 │ Overview     │ PIPELINE                                                     │
-│ Jobs      7  │ [1 spec] → [0 build] → [2 review] → [0 approver] → [3 merged]│
-│ Needs you 2  │   → [1 PR open] → [1 needs you]                              │
+│ Jobs      7  │ [2 queued] → [1 spec] → [0 build] → [2 review] → [0 approver]│
+│ Needs you 2  │   → [3 merged] [1 PR open] [1 needs you]                     │
 │ Backlog   3  │                                                              │
 │              │ NEEDS YOU (2)                                                │
 │              │ ┃ 007-login  high  needs-human  round 1                      │
+│              │ ┃ Add sign-in to the profile editor                          │
+│              │ ┃ in needs-human for 2h 5m · queued 3h 10m ago               │
 │              │ ┃ Adds auth, which needs a person.                           │
 │              │ ┃ ✓spec ━ ✓build ━ ✓review ━ ○approver ─ !needs you          │
 │              │ ┃                   R1 Sec✗ UX✓ UI✓ Code✗                    │
-│ ● Live       │ IN PROGRESS (2) … SHIPPED (3) …                              │
+│ ● Live       │ QUEUE (2) … IN PROGRESS (2) … SHIPPED (3) …                  │
 └──────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
 - **Views**, from the sidebar or the URL hash:
-  - **Overview:** tiles for in progress, needs you, PRs open, merged and backlog items left to do, with how many are picked up and still running; the pipeline with a count at each step, each linking to Jobs filtered to that step; then rows for jobs that need you, are in progress, and the last five merged.
-  - **Jobs:** every job, newest first, with a search box and a stage filter.
+  - **Overview:** tiles for queued, in progress, needs you, PRs open, merged and backlog items left to do, with how many are picked up and still running; the pipeline with a count at each step, each linking to Jobs filtered to that step; then rows for jobs that need you, the queue, jobs in progress, and the last five merged. **Queue (n)** sits between "Needs you" and "In progress" and lists queued jobs oldest id first, each with its place (`#1`, `#2`, …).
+  - **Jobs:** every job, newest first, with a search box and a stage filter that knows every stage, `queued` first.
   - **Needs you:** `needs-human` and `pr-open` jobs. The sidebar shows their count.
   - **Backlog:** the lines of `factory/backlog.md`. A checked line means the factory picked it up, not that it is finished, so the view looks up the job id at the end of the line on the board:
     - `[ ]` to do: unchecked.
     - `[▶]` picked up: its job is on the board and not merged. The line shows the job id, which opens the drawer, its stage and its round, with a mint stripe, or a violet one when it is `needs-human` or `pr-open`.
     - `[✓]` merged: struck through, with the job id.
     - `[x]` checked, but the job is not on the board, for example after the board was cleared: the job id and "not on the board", with no stripe. The dashboard cannot tell whether it finished, so it claims neither.
-- **A job row** shows the id, a `low`, `med` or `high` tag, its stage, its round, its PR link if there is one, and the reason when it needs a human. A stripe on its left edge repeats the risk color.
-- **The job's pipeline** has five steps: spec, build, review, approver and ship. Each step is done (✓, solid mint), in progress (●, white with a mint ring), waiting (○, dashed outline) or stopped (!, violet). The review step holds one row of four chips per round: Security, UX, UI and Code. The current round comes from the board, and earlier rounds from the first line of each review file. The ship step reads `merged`, `PR open` or `needs you`. When a row is narrower than 44rem, the pipeline runs top to bottom.
+- **A job row** shows the id, a `low`, `med` or `high` tag, its stage, its round, its PR link if there is one, and the reason when it needs a human. A stripe on its left edge repeats the risk color. Below its head row it shows the `title` as text, "in `<stage>` for `<duration>`", and the total time since it was queued. A queued job shows a `queued #k` tag. A job with no `title` or `history` draws without them.
+- **The job's pipeline** has five steps: spec, build, review, approver and ship. Each step is done (✓, solid mint), in progress (●, white with a mint ring), waiting (○, dashed outline) or stopped (!, violet). The review step holds one row of four chips per round: Security, UX, UI and Code. The current round comes from the board, and earlier rounds from the first line of each review file. The ship step reads `merged`, `PR open` or `needs you`. Each step that is done or in progress shows how long it took, or has taken so far, from `history`, and the review step shows "`k` of 4 in" for the current round while the stage is `review`. A queued job shows every step as waiting. Durations read like `45s`, `3m 10s`, `1h 5m`, `2d 3h`, against the browser's clock, refreshed on each poll. When a row is narrower than 44rem, the pipeline runs top to bottom.
 - **Steps link to their files.** A step's name opens the drawer at its file once the step is done: spec at `spec.md`, build at `build.md`, approver at `decision.md`. A chip with a verdict opens that round's review file. The ship step opens the PR when there is one, or `decision.md` when the job needs you. A step that is waiting or in progress has no link, because its file may not exist yet.
+- The functions that do not touch the DOM (`steps`, `clean`, `queuePosition`, `stageDurations`, `formatDuration` and their helpers) sit between `// pure:start` and `// pure:end` in the script, so the factory tests can run them.
 - It polls `board.json` and `backlog.md` every 2 seconds without caching, and redraws only when something changed and the drawer is closed.
 - Clicking a job id, or pressing Enter on it, opens a drawer with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML. Escape closes it and focus returns to the job.
 - A missing or empty board shows "No jobs yet. Run /factory to start one." The sidebar shows "Live", or "Disconnected" when a poll fails, and the last board stays up.
@@ -414,6 +446,7 @@ The request left these open or in conflict. Change them here before building.
 - **The dashboard is a dark console:** navy, mint and violet from `design.md`, in monospace, so it reads as a tool beside the violet public page. It shows no cost, tokens or chat, because the factory records none of them.
 - **Bun serves the dashboard:** `AGENTS.md` says Bun, and a script that serves only three kinds of path exposes less than serving the whole folder.
 - **Worktrunk is required:** it gives each job its own ports and cleans up safely. `--path` and `--reap` are marked experimental, so W1 checks them, and so does every upgrade. `wt merge` is not used, because the factory runs its gate between its own merge steps.
+- **3 jobs at once, queued on the board (job 003):** reverses the earlier "one job at a time". The loop diagram is unchanged: the queue sits in front of it and shipping is serialized after it.
 - **Changes to the factory itself are never low risk:** otherwise it could loosen its own rules and merge the result unseen.
 
 ## Testing criteria
@@ -435,6 +468,10 @@ The request left these open or in conflict. Change them here before building.
 - [x] F3. `git check-ignore` matches `factory/board.json`, `factory/jobs/x/spec.md` and `.worktrees/x`, and does not match `dashboard.html`, `serve.ts`, `backlog.md` or the agent files.
 - [x] F4. `dashboard.html` loads nothing from another host, never uses `innerHTML`, and every color in its `:root` matches `design.md`.
 - [x] F5. `serve.ts` binds to `127.0.0.1`, returns 404 for `/serve.ts`, `/factory.test.ts`, `/jobs/../serve.ts` and `/jobs/../../AGENTS.md`, serves the backlog and job files as plain text, and sends `Cache-Control: no-store`. Bun resolves `..` before the handler sees a path, so the test checks where such a path lands.
+- [ ] F6. `STAGES` in the test starts with `queued`, and `COMMANDS` has `/factory next [n]`. `SKILL.md` has `next [n]` in its `argument-hint`, says at most 3 jobs run at once and that shipping runs for one job at a time, and names `title` and `history`.
+- [ ] F7. This spec lists no "running two jobs at once" under Out, and its board field table has `title`, `history` and `queued`.
+- [ ] F8. The `STAGES` array in `dashboard.html` and its stage filter both equal the test's `STAGES`, and its `<style>` has no hex color outside `:root`.
+- [ ] F9. The code between `// pure:start` and `// pure:end` in `dashboard.html` runs with no DOM, and `formatDuration`, `steps`, `queuePosition`, `stageDurations` and `clean` give the expected results.
 
 ### Dashboard (by hand, with a sample board)
 
@@ -447,6 +484,8 @@ The request left these open or in conflict. Change them here before building.
 - [x] D7. The Backlog view lists `backlog.md`, and the pipeline lays out without sideways scrolling from 320 to 1280px.
 - [x] D8. A backlog line whose job is running shows as picked up with its stage, not struck through; a merged one is struck through; and one whose job is missing from the board shows "not on the board".
 - [x] D9. A done step, a chip with a verdict and the ship step each open their own file or PR; a waiting step and a `PENDING` chip are not links.
+- [ ] D10. Queued jobs show in the Queue section with their place, a `queued #k` tag and every step waiting, and the Queued tile and pipeline count match.
+- [ ] D11. A job with `history` shows its title, its time in the current stage and since queued, and a time on each done or running step that grows with each poll; review shows "`k` of 4 in". Jobs without `title` or `history` draw as before.
 
 ### Loop (real runs of `/factory`)
 
@@ -462,6 +501,8 @@ The request left these open or in conflict. Change them here before building.
 - [ ] L10. A server left running in a worktree is gone after its job merges.
 - [ ] L11. A low-risk job whose diff touches `Makefile` reaches `pr-open`, not `merged`.
 - [ ] L12. `/factory approve` on a PR already merged on GitHub cleans up and sets `merged` without a second merge.
+- [ ] L13. `/factory next 3` queues three backlog lines with consecutive ids, checks each off, and runs them side by side, never more than 3 active.
+- [ ] L14. Two jobs ready to ship at once ship one after the other, and a failure in one sends only that job to `needs-human`.
 
 L1 and L2 push to the public repo. Run them with real features from the backlog, not throwaway ones.
 
