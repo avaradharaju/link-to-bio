@@ -19,6 +19,7 @@ const profileSchema = z.object({
   name: z.string(),
   bio: z.string(),
   location: z.string(),
+  avatar_url: z.url({ protocol: /^https$/ }).nullable(),
   groups: z.array(groupSchema),
 });
 

@@ -8,6 +8,7 @@ pub struct Profile {
     pub name: &'static str,
     pub bio: &'static str,
     pub location: &'static str,
+    pub avatar_url: Option<&'static str>,
     pub groups: &'static [Group],
 }
 
@@ -67,6 +68,7 @@ static AVARADHARAJU: Profile = Profile {
     name: "Aravindh Varadharaju",
     bio: "Senior Staff Data Engineer at BILL. I build scalable, governed, AI-ready data platforms.",
     location: "San Jose, California",
+    avatar_url: Some("https://github.com/avaradharaju.png"),
     groups: &[
         Group {
             id: "social",

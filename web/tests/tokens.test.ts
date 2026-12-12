@@ -23,3 +23,13 @@ test("components use tokens, never raw values", async () => {
     expect({ file, raw }).toEqual({ file, raw: null });
   }
 });
+
+test("C7 the avatar photo is a token-styled circle with a soft shadow", async () => {
+  const source = await read("web/src/pages/[username].astro");
+  const style = (selector: string) =>
+    source.match(new RegExp(`\\n  ${selector} \\{([^}]*)\\}`))?.[1] ?? "";
+  expect(style("\\.avatar")).toContain("border-radius: var(--radius-pill);");
+  expect(style("\\.avatar")).toContain("width: var(--avatar-size);");
+  expect(style("img\\.avatar")).toContain("object-fit: cover;");
+  expect(style("img\\.avatar")).toContain("box-shadow: var(--shadow-soft);");
+});
